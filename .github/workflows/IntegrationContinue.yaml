@@ -1,0 +1,16 @@
+name: Conformity Scan
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  conformity-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Run Conformity Scan
+        run: |
+          echo "Running conformity scan... (template)"
