@@ -1,0 +1,150 @@
+# Protocole temps réel
+
+Retour à l'[architecture](ARCHITECTURE.md)
+
+> [!NOTE]
+> **Décisions appliquées**
+>
+> Ce document applique Socket.IO ([ADR-0004](../adr/ADR-0004-realtime-transport-socketio.md)) et Zod ([ADR-0005](../adr/ADR-0005-message-validation-zod.md)). Les noms de messages et les valeurs chiffrées sont une première version.
+
+## 1. Objet
+Le sujet demande (section 03-C, rubrique « Temps réel ») : protocole de messages, synchronisation, gestion de la latence, reconnexion, changement d'hôte.
+
+## 2. Connexions
+| Client | Namespace Socket.IO | Authentification |
+|---|---|---|
+| Console | `/console` | `consoleToken` (après `room:create`) |
+| Manette | `/controller` | `sessionToken` (après `room:join`) |
+
+Chaque salon correspond à une « room » Socket.IO. Le serveur diffuse seulement dans la room du salon.
+
+## 3. Enveloppe
+Chaque message a la même forme :
+
+```json
+{ "v": 1, "type": "room:join", "payload": { } }
+```
+
+| Champ | Rôle |
+|---|---|
+| `v` | Version du protocole. Le serveur refuse une version inconnue avec `error` (`code: "protocol-version"`). |
+| `type` | Nom du message, `<domaine>:<action>`. |
+| `payload` | Contenu, validé par le schéma Zod de ce `type`. |
+
+Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": true, "data": … }` ou `{ "ok": false, "error": { "code": "…", "message": "…" } }`.
+
+## 4. Messages
+
+### 4.1 Salon
+| Type | Sens | Payload (résumé) | Remarques |
+|---|---|---|---|
+| `room:create` | Console → Serveur | `{ locale }` | Réponse : `{ code, consoleToken }` |
+| `room:resume-console` | Console → Serveur | `{ code, consoleToken }` | Rechargement de la console |
+| `room:join` | Manette → Serveur | `{ code, nickname, avatar }` | Réponse : `{ playerId, sessionToken, isHost }` |
+| `room:resume` | Manette → Serveur | `{ code, sessionToken }` | Reconnexion pendant le délai de grâce |
+| `room:leave` | Manette → Serveur | `{}` | Départ volontaire |
+| `room:kick` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement |
+| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId }` | État complet, envoyé après chaque changement |
+| `room:player-joined` | Serveur → tous | `{ player }` | — |
+| `room:player-disconnected` | Serveur → tous | `{ playerId }` | Début du délai de grâce |
+| `room:player-resumed` | Serveur → tous | `{ playerId }` | — |
+| `room:player-left` | Serveur → tous | `{ playerId, reason }` | `reason` : `left`, `kicked`, `timeout` |
+| `room:host-changed` | Serveur → tous | `{ hostPlayerId }` | — |
+| `room:closed` | Serveur → tous | `{ reason }` | `inactive`, `console-gone` |
+
+### 4.2 Partie
+| Type | Sens | Payload (résumé) | Remarques |
+|---|---|---|---|
+| `game:select` | Manette (hôte) → Serveur | `{ gameId }` | Hôte seulement |
+| `game:launch` | Manette (hôte) → Serveur | `{}` | Hôte seulement |
+| `game:started` | Serveur → tous | `{ gameId, matchId }` | La console charge l'iframe |
+| `game:set-controller` | Console → Serveur | `{ target, layout }` | `target` : `all` ou une liste de `playerId` |
+| `controller:layout` | Serveur → manette | `{ layout }` | Nouvelle disposition |
+| `controller:input` | Manette → Serveur | `{ c, k, d }` | Format court : composant, type d'événement, données |
+| `game:input` | Serveur → console | `{ playerId, c, k, d, t }` | `t` : horodatage serveur (latence) |
+| `game:private` | Console → Serveur | `{ playerId, data }` | Message privé |
+| `controller:private` | Serveur → une manette | `{ data }` | Seul le destinataire le reçoit |
+| `game:haptics` | Console → Serveur | `{ playerId, pattern }` | Vibration |
+| `controller:haptics` | Serveur → une manette | `{ pattern }` | Ignoré si l'option « sans vibration » est active |
+| `game:turn` | Console → Serveur | `{ playerId }` | Service de tours : seul ce joueur peut agir |
+| `game:pause` / `game:resume` | Manette (hôte) ou console → Serveur | `{}` | — |
+| `game:end` | Console → Serveur | `{ results: [{ playerId, score, rank }] }` | Enregistre les scores des comptes |
+| `game:achievement` | Console → Serveur | `{ playerId, achievementId }` | Comptes seulement |
+| `game:crashed` | Console → Serveur | `{ reason }` | Retour à l'écran d'attente |
+
+### 4.3 Accessibilité
+| Type | Sens | Payload |
+|---|---|---|
+| `player:accessibility` | Manette → Serveur | `{ options }` |
+| `room:accessibility` | Serveur → console | `{ playerId, options }` |
+
+### 4.4 Latence et diagnostic
+| Type | Sens | Payload |
+|---|---|---|
+| `net:ping` | Client → Serveur | `{ clientTime }` |
+| `net:pong` | Serveur → Client | `{ clientTime, serverTime }` |
+| `error` | Serveur → Client | `{ code, message }` |
+
+## 5. Validation par le serveur
+Chaque message entrant passe ces étapes, dans l'ordre (voir [ADR-0008](../adr/ADR-0008-authority-split.md)) :
+1. Limitation de débit (30 messages/s par joueur, rafale tolérée **proposée** : 10).
+2. Enveloppe et version.
+3. Schéma Zod du `type`.
+4. Droits : session valide, joueur non exclu, rôle hôte si nécessaire, rôle console si nécessaire.
+5. Cohérence avec l'état : salon dans le bon état ; composant présent dans la disposition actuelle du joueur ; c'est son tour si le service de tours est actif.
+6. Filtrage des textes (pseudos, saisies de texte).
+
+Un message refusé reçoit `error` et n'est jamais transmis.
+
+## 6. Entrées de manette (format court)
+Pour limiter la taille des messages fréquents :
+
+| Champ | Sens | Exemple |
+|---|---|---|
+| `c` | Identifiant du composant dans la disposition | `"jump"` |
+| `k` | Type d'événement | `"down"`, `"up"`, `"move"`, `"submit"`, `"stroke"` |
+| `d` | Données | Joystick : `[x, y]` entre -1 et 1 ; texte : chaîne |
+
+Règles :
+- La manette envoie un **changement d'état**, pas un message par image.
+- Joystick et capteurs : au plus **30 envois par seconde**, seulement si la valeur change de plus d'un seuil (**proposé** : 0,05).
+- Dessin au doigt : traits regroupés toutes les **50 ms (proposé)**.
+
+## 7. Mesure de la latence
+1. Chaque client envoie `net:ping` toutes les 2 s et calcule l'aller-retour (RTT).
+2. Le décalage d'horloge client ↔ serveur est estimé à partir du RTT.
+3. Latence affichée en mode développeur = demi-RTT manette + demi-RTT console + temps de traitement serveur (différence entre réception et émission).
+4. Option de mesure de bout en bout : la console renvoie un accusé avec l'horodatage de l'image où l'action a été affichée.
+
+Objectif : < 100 ms en réseau local ([NF-PERF-01](../scope/PLATFORM_REQUIREMENTS.md#5-exigences-non-fonctionnelles)).
+
+## 8. Reconnexion
+```mermaid
+stateDiagram-v2
+  [*] --> Connected
+  Connected --> Disconnected: coupure réseau / veille
+  Disconnected --> Connected: room:resume (jeton valide, délai non dépassé)
+  Disconnected --> Left: délai de grâce dépassé
+  Connected --> Left: room:leave / room:kick
+  Left --> [*]
+```
+
+- Côté transport : Socket.IO reconnecte la socket et tente la récupération d'état.
+- Côté plateforme : si la récupération échoue, la manette envoie `room:resume` avec son `sessionToken`.
+- Le jeton est dans `sessionStorage` : il survit à une mise en veille et à un rechargement de l'onglet.
+- La manette écoute `visibilitychange` : au retour au premier plan, elle vérifie sa connexion tout de suite.
+- Délai de grâce **proposé** : 120 s.
+
+## 9. Changement d'hôte
+1. L'hôte quitte, est exclu, ou dépasse le délai de grâce.
+2. Le serveur choisit le joueur connecté avec le plus petit `joinOrder`.
+3. Le serveur envoie `room:host-changed` à tous.
+4. Le nouvel hôte voit les commandes d'hôte sur sa manette.
+5. Si aucun joueur n'est connecté, le salon attend ; il se ferme après le délai d'inactivité.
+
+Le rôle d'hôte change seulement quand l'hôte **quitte**, est exclu ou dépasse le délai de grâce, pas à chaque micro-coupure. Sinon une veille de 3 s ferait perdre le rôle.
+
+## 10. Synchronisation
+- Le serveur est la source de vérité pour l'état du **salon** (`room:state`).
+- Le jeu est la source de vérité pour l'état de la **partie**.
+- Après une reconnexion, le serveur renvoie l'état du salon et la disposition de manette actuelle. Le jeu renvoie ce dont le joueur a besoin (par exemple sa main de cartes) par message privé.
