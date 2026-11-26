@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, ref } from 'vue';
-import type { ChatMessage, ClientMsg, ServerMsg } from '../types';
+import type { ChatMessage, ClientMsg, ServerMsg } from '../types.ts';
 
 export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL;
 
