@@ -1,2 +1,32 @@
+# Dépendances
+node_modules/
+
+# Builds
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Environnement (garder seulement .env.example)
 .env
-node_modules
+.env.*
+!.env.example
+*.local
+
+# Journaux
+logs/
+*.log
+npm-debug.log*
+
+# Tests
+coverage/
+playwright-report/
+test-results/
+
+# Éditeurs et système
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.suo
+*.sw?
