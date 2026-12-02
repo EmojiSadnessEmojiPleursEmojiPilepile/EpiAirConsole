@@ -2,15 +2,26 @@
 import { computed } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import MessageList from '../components/MessageList.vue';
-import { SERVER_URL, useLobby } from '../composables/useLobby';
+import { useLobby } from '../composables/useLobby';
 
 const { players, messages, connected } = useLobby('host');
 
-// URL encodée dans le QR code : ce front, avec une IP joignable par les téléphones
+const configuredHost = import.meta.env.VITE_HOST_IP;
+const configuredServerHost = import.meta.env.VITE_SERVER_URL
+  ? new URL(import.meta.env.VITE_SERVER_URL).hostname
+  : undefined;
+const isLocalHost = (host: string): boolean =>
+  ['localhost', '127.0.0.1', '[::1]'].includes(host);
+
 const joinUrl = computed(() => {
   const { protocol, hostname, port } = window.location;
-  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-  const host = isLocal ? new URL(SERVER_URL).hostname : hostname;
+  const host =
+    configuredHost ??
+    (!isLocalHost(hostname)
+      ? hostname
+      : configuredServerHost && !isLocalHost(configuredServerHost)
+        ? configuredServerHost
+        : hostname);
   return `${protocol}//${host}${port ? ':' + port : ''}/?mode=join`;
 });
 </script>

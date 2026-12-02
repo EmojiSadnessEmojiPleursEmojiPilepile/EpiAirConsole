@@ -1,8 +1,6 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 import type { ChatMessage, ClientMsg, ServerMsg } from '../types.ts';
 
-export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL;
-
 export type Role = 'host' | 'player';
 
 export function useLobby(role: Role) {
@@ -22,9 +20,8 @@ export function useLobby(role: Role) {
   }
 
   function connect(): void {
-    const url = new URL(SERVER_URL);
+    const url = new URL('/ws', window.location.origin);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.pathname = '/ws';
     url.searchParams.set('role', role);
 
     ws = new WebSocket(url);

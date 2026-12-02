@@ -1,12 +1,27 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
-export default defineConfig({
-  plugins: [vue()],
-  // Lit le fichier .env à la racine du dépôt, partagé avec le serveur.
-  envDir: '../..',
-  server: {
-    host: true, // expose le front sur le réseau local (pour le QR code)
-    port: 5173,
-  },
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, repoRoot, 'VITE_');
+
+  return {
+    plugins: [vue()],
+    // Lit le fichier .env à la racine du dépôt, partagé avec le serveur.
+    envDir: repoRoot,
+    server: {
+      host: true,
+      port: 5173,
+      proxy: {
+        '/ws': {
+          target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
+          ws: true,
+        },
+      },
+    },
+  };
 });
