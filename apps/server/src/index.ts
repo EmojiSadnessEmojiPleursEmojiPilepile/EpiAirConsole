@@ -33,8 +33,8 @@ const players = new Map<WebSocket, string>(); // socket → pseudo
 const messages: ChatMessage[] = [];
 let nextMessageId = 1;
 
-// ---------- Fichiers statiques (build du front : ../../web/dist) ----------
-const DIST = resolve(fileURLToPath(new URL('../../web/dist', import.meta.url)));
+// ---------- Fichiers statiques (build de la console : apps/console/dist) ----------
+const DIST = resolve(fileURLToPath(new URL('../../console/dist', import.meta.url)));
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -64,7 +64,7 @@ const httpServer = createServer(async (req, res) => {
     res.end(body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Front introuvable. Lance "npm run build" dans web/ (ou utilise le mode dev Vite).');
+    res.end('Front introuvable. Lance "npm run build" à la racine du dépôt (ou utilise "npm run dev").');
   }
 });
 
