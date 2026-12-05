@@ -9,7 +9,8 @@ declare module '*.vue' {
 
 // Variables d'environnement lues par la console (voir .env.example à la racine).
 interface ImportMetaEnv {
-  readonly VITE_SERVER_URL: string;
+  readonly VITE_SERVER_URL?: string;
+  readonly VITE_HOST_IP?: string;
 }
 
 interface ImportMeta {
