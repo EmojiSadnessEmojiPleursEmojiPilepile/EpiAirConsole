@@ -29,6 +29,7 @@ Un ADR enregistre une décision d'architecture importante : le contexte, les opt
 | [ADR-0012](ADR-0012-database-postgresql.md) | Base de données des comptes | PostgreSQL + Prisma, sur la VM | ✅ Accepté |
 | [ADR-0013](ADR-0013-commit-convention-gitmoji.md) | Convention de commits | `<emoji>(<Message>)` | ✅ Accepté |
 | [ADR-0014](ADR-0014-branching-strategy-merge-commit.md) | Branches et merge | `main` / `dev` / branches de travail, merge commit | ✅ Accepté |
+| [ADR-0015](ADR-0015-repository-visibility-branch-protection.md) | Visibilité du dépôt et protection des branches | Dépôt public, rulesets sur main et dev | ✅ Accepté |
 
 ## Créer un ADR
 1. Copie le modèle [ADR-0000](ADR-0000-TEMPLATE.md) dans `docs/adr/`.

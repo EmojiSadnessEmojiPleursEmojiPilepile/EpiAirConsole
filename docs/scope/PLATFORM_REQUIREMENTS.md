@@ -112,8 +112,3 @@ Ce document liste ce que la plateforme CAPSLOCK doit faire, hors règles des jeu
 | NF-QUA-04 | Déploiement continu à chaque merge sur `main` | Console, manette, serveur | M | 03-B |
 | NF-QUA-05 | Environnement de prévisualisation par PR | URL par PR | S | 03-B |
 | NF-QUA-06 | Messages d'erreur et logs compréhensibles en développement | Revue | M | 03-B |
-
-## 6. Historique
-| Version | Date | Changement | Auteur |
-|---|---|---|---|
-| 0.1 | 2026-11-24 | Création à partir du sujet | Claude |
