@@ -38,7 +38,7 @@ Le sujet demande trois jeux originaux de genres différents (section 02-F). Chaq
 | GR-11 | Les zones tactiles des manettes font au moins 44 × 44 px. | M | 03-A |
 | GR-12 | Le jeu gère l'arrivée, le départ et la reconnexion d'un joueur en cours de partie. | M | 02-C, 02-E |
 | GR-13 | Le jeu gère le changement d'hôte sans arrêter la partie. | M | 02-C |
-| GR-14 | Le jeu respecte l'autorité du serveur : il déclare ses actions dans le manifeste (voir [ADR-0008](../adr/ADR-0008-authority-split.md)). | M | 03-B |
+| GR-14 | Le jeu respecte l'autorité du serveur : il déclare dans le manifeste les types de composants de manette qu'il utilise (`controllerComponents`) (voir [ADR-0008](../adr/ADR-0008-authority-split.md)). | M | 03-B |
 | GR-15 | La logique du jeu a des tests unitaires (règles, scores, fin de partie). | M | 03-B |
 | GR-16 | Les textes saisis par les joueurs passent par le filtre de la plateforme avant l'affichage. | M | 01-C |
 | GR-17 | Le jeu fonctionne en français et en anglais. | S | Décision d'équipe |
