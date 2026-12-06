@@ -66,6 +66,8 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
 
 ## Tests
 - `npm test` lance les tests unitaires et fonctionnels (Vitest).
+- `npm test -- <nom>` lance seulement les fichiers de test dont le nom contient `<nom>`.
+- `npm run test:watch` relance les tests à chaque modification du code.
 - `npm run test:e2e` lance les tests de bout en bout sur des mobiles émulés. Ces tests contrôlent aussi l'accessibilité (Playwright, axe).
 - `npm run lint` analyse le code (ESLint).
 - `npm run format:check` vérifie le format du code (Prettier).

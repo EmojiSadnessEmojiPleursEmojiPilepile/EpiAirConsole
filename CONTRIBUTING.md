@@ -153,6 +153,9 @@ closes #<numéro-issue>
 | `npm run format:check` | Vérifie le format sans rien changer |
 | `npm run typecheck` | Vérifie les types |
 | `npm test` | Lance les tests unitaires et fonctionnels |
+| `npm test -- <nom>` | Lance seulement les fichiers de test dont le nom contient `<nom>` |
+| `npm test -- --coverage` | Lance les tests et mesure la couverture du code |
+| `npm run test:watch` | Relance les tests à chaque modification du code |
 | `npm run test:e2e` | Lance les tests de bout en bout |
 
 
@@ -172,6 +175,7 @@ closes #<numéro-issue>
 - Nomme chaque test avec une phrase en français qui décrit le comportement. Exemple : `it("donne le rôle d'hôte au joueur suivant quand l'hôte quitte")`.
 - Structure chaque test en trois parties : préparer, agir, vérifier.
 - Ne supprime jamais un test utile pour faire passer la CI.
+- Quand un paquet reçoit ses premiers tests, ajoute son seuil de couverture de 70 % dans `vitest.config.ts`.
 
 ## Documentation et langue
 - Écris en français la documentation, les commits, les issues et les pull requests.
