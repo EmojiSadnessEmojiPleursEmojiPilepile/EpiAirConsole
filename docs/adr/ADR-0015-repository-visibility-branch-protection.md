@@ -37,7 +37,8 @@ Option A. Le dépôt est public. Deux rulesets actifs protègent `main` et `dev`
 | Merge commit uniquement | Oui | Oui |
 | Contrôle `source-branch` obligatoire | Oui | Non |
 
-- Réglages du dépôt : merge commit seulement ; suppression automatique des branches après le merge ; alertes Dependabot.
+- Réglages du dépôt : merge commit seulement ; alertes Dependabot.
+- La suppression automatique des branches après le merge reste désactivée : elle supprime `dev` après une PR de `dev` vers `main`. Supprime les branches de travail à la main après le merge.
 - Les autres contrôles de `ci.yml` (lint, tests, build) deviennent obligatoires quand ils existent.
 
 ## Conséquences
