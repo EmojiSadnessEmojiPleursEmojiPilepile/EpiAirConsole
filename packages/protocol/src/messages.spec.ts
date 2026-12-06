@@ -174,11 +174,16 @@ describe('réponses aux demandes', () => {
 
 describe('disposition de manette', () => {
   it('garde les options propres au composant', () => {
-    const withOptions = {
-      ...layout,
-      components: [{ ...layout.components[0], maxLength: 20 }],
+    const answer = {
+      id: 'answer',
+      kind: 'text',
+      area: 'center',
+      label: { fr: 'Réponse', en: 'Answer' },
+      maxLength: 20,
     };
-    const parsed = serverMessages['controller:layout'].parse({ layout: withOptions });
+    const parsed = serverMessages['controller:layout'].parse({
+      layout: { ...layout, components: [answer] },
+    });
     expect(parsed.layout.components[0]).toHaveProperty('maxLength', 20);
   });
 
