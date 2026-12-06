@@ -85,7 +85,7 @@ Ces réglages ne sont pas dans des fichiers. Une personne avec les droits d'admi
 3. **Sécurité** : activer Dependabot (alertes et mises à jour) et la protection des secrets au push.
 4. **Projects** : lier le tableau GitHub Projects au dépôt.
 
-Aujourd'hui, `ci.yml` contient seulement le job `source-branch`. Les autres jobs arrivent avec leurs outils (ESLint, Prettier, Vitest, Playwright).
+Aujourd'hui, `ci.yml` contient les jobs `source-branch` et `test`. Les autres jobs arrivent avec leurs outils (ESLint, Prettier, Playwright).
 
 ## 5. Secrets et variables
 | Nom | Où | Usage |
