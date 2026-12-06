@@ -25,9 +25,12 @@ import {
   RoomManager,
   type Notify,
   type PlayerSession,
+  type Result,
   type Room,
   type RoomTimings,
 } from './rooms.ts';
+import type { GameCatalog } from './games.ts';
+import { MatchManager } from './match.ts';
 import { checkRights, checkState, filterPayload, type Sender } from './validation.ts';
 
 export const MESSAGE_EVENT = 'message';
@@ -72,6 +75,11 @@ function sessionReply(room: Room, player: PlayerSession) {
   };
 }
 
+function answer(reply: Reply, result: Result<unknown>): void {
+  if (result.ok) reply.ok();
+  else reply.error(result.error.code, result.error.message);
+}
+
 function makeReply(socket: Socket, ack: AckCallback | undefined): Reply {
   return {
     ok: (data = {}) => ack?.({ ok: true, data }),
@@ -86,6 +94,7 @@ function makeReply(socket: Socket, ack: AckCallback | undefined): Reply {
 export interface RealtimeOptions {
   timings?: Partial<RoomTimings>;
   flood?: Partial<FloodLimits>;
+  games?: GameCatalog;
 }
 
 export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions = {}): Server {
@@ -110,6 +119,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   };
 
   const rooms = new RoomManager(notify, { ...DEFAULT_TIMINGS, ...options.timings });
+  const matches = new MatchManager(rooms, notify, options.games ?? new Map());
   const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
   const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
   const floodLimits = { ...DEFAULT_FLOOD_LIMITS, ...options.flood };
@@ -152,6 +162,13 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     if (!previous) return;
     detach(previous);
     previous.disconnect(true);
+  }
+
+  // Appelé seulement après checkRights : la socket a forcément un salon.
+  function roomOf(socket: Socket): Room {
+    const room = senderOf(socket).room;
+    if (!room) throw new Error('Socket sans salon après validation.');
+    return room;
   }
 
   function sessionOf(socket: Socket, reply: Reply): { room: Room; playerId: string } | null {
@@ -214,6 +231,8 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       attach(socket, room, player.playerId);
       reply.ok(sessionReply(room, player));
       rooms.announceResume(result.value);
+      const layout = room.layouts.get(player.playerId);
+      if (layout) send(socket, 'controller:layout', { layout });
     },
 
     'room:resume-console': (socket, payload, reply) => {
@@ -226,6 +245,14 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       attach(socket, result.value);
       reply.ok();
       rooms.broadcastState(result.value);
+      for (const player of result.value.players) {
+        if (player.accessibility) {
+          send(socket, 'room:accessibility', {
+            playerId: player.playerId,
+            options: player.accessibility,
+          });
+        }
+      }
     },
 
     'room:transfer-host': (socket, payload, reply) => {
@@ -233,6 +260,77 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       if (!session) return;
       const result = rooms.transferHost(session.room, session.playerId, payload.playerId);
       if (!result.ok) return reply.error(result.error.code, result.error.message);
+      reply.ok();
+    },
+
+    // Les droits et la cohérence sont déjà vérifiés par validation.ts.
+    'game:select': (socket, payload, reply) =>
+      answer(reply, matches.select(roomOf(socket), payload.gameId)),
+
+    'game:launch': (socket, _payload, reply) => answer(reply, matches.launch(roomOf(socket))),
+
+    'game:set-controller': (socket, payload, reply) =>
+      answer(reply, matches.setController(roomOf(socket), payload)),
+
+    'game:turn': (socket, payload, reply) =>
+      answer(reply, matches.setTurn(roomOf(socket), payload.playerId)),
+
+    'game:pause': (socket, _payload, reply) =>
+      answer(reply, matches.setPaused(roomOf(socket), true)),
+
+    'game:resume': (socket, _payload, reply) =>
+      answer(reply, matches.setPaused(roomOf(socket), false)),
+
+    'game:end': (socket, _payload, reply) =>
+      answer(reply, matches.finish(roomOf(socket), 'results')),
+
+    'game:crashed': (socket, payload, reply) => {
+      console.warn(`Jeu planté dans le salon ${dataOf(socket).code} : ${payload.reason}`);
+      answer(reply, matches.finish(roomOf(socket), 'lobby'));
+    },
+
+    // Les succès seront enregistrés avec les comptes ; le message est accepté dès maintenant.
+    'game:achievement': (_socket, _payload, reply) => reply.ok(),
+
+    'controller:input': (socket, payload, reply) => {
+      const playerId = dataOf(socket).playerId!;
+      notify(roomOf(socket), { to: 'console' }, 'game:input', {
+        ...payload,
+        playerId,
+        t: Date.now(),
+      });
+      reply.ok();
+    },
+
+    'game:private': (socket, payload, reply) => {
+      const { playerId, component, value } = payload;
+      notify(roomOf(socket), { to: 'player', playerId }, 'controller:private', {
+        component,
+        value,
+      });
+      reply.ok();
+    },
+
+    'game:haptics': (socket, payload, reply) => {
+      const room = roomOf(socket);
+      const player = room.players.find((p) => p.playerId === payload.playerId);
+      if (!player?.accessibility?.noVibration) {
+        notify(room, { to: 'player', playerId: payload.playerId }, 'controller:haptics', {
+          pattern: payload.pattern,
+        });
+      }
+      reply.ok();
+    },
+
+    'player:accessibility': (socket, payload, reply) => {
+      const room = roomOf(socket);
+      const playerId = dataOf(socket).playerId!;
+      const player = room.players.find((p) => p.playerId === playerId);
+      if (player) player.accessibility = payload.options;
+      notify(room, { to: 'console' }, 'room:accessibility', {
+        playerId,
+        options: payload.options,
+      });
       reply.ok();
     },
 
