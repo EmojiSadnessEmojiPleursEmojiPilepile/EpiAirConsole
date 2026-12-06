@@ -12,6 +12,8 @@ export default defineConfig({
       // Seuil de l'ADR-0009 : une entrée par paquet, ajoutée avec ses premiers tests.
       thresholds: {
         'packages/protocol/src/**': MIN_COVERAGE,
+        // index.ts (prototype de chat et démarrage) n'a pas de seuil avant son retrait (#76).
+        'apps/server/src/realtime/**': MIN_COVERAGE,
       },
     },
   },
