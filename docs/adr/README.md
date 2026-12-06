@@ -30,6 +30,12 @@ Un ADR enregistre une décision d'architecture importante : le contexte, les opt
 | [ADR-0013](ADR-0013-commit-convention-gitmoji.md) | Convention de commits | `<emoji>(<Message>)` | ✅ Accepté |
 | [ADR-0014](ADR-0014-branching-strategy-merge-commit.md) | Branches et merge | `main` / `dev` / branches de travail, merge commit | ✅ Accepté |
 | [ADR-0015](ADR-0015-repository-visibility-branch-protection.md) | Visibilité du dépôt et protection des branches | Dépôt public, rulesets sur main et dev | ✅ Accepté |
+| [ADR-0016](ADR-0016-shared-asset-bank.md) | Banque d'assets partagée | Banque servie par la console, accès par le SDK, licences libres uniquement | ✅ Accepté |
+| [ADR-0017](ADR-0017-external-game-import.md) | Import des jeux extérieurs | Import par le serveur depuis une release GitHub, CSP stricte | ✅ Accepté |
+| [ADR-0018](ADR-0018-declarative-controllers.md) | Manettes déclaratives | Manettes décrites en JSON, affichées par la plateforme ; aucun code de jeu sur le téléphone | ✅ Accepté |
+| [ADR-0019](ADR-0019-game-console-protocol.md) | Protocole jeu ↔ console | `MessageChannel`, événements sans réponse et requêtes avec réponse, version entière, arrêt seulement si le jeu est bloqué | ✅ Accepté |
+| [ADR-0020](ADR-0020-controller-simulator.md) | Simulateur de manettes et mode développeur | Vraie manette dans des iframes ; mode développeur disponible partout, activé à la demande | ✅ Accepté |
+| [ADR-0021](ADR-0021-sdk-distribution.md) | Distribution du SDK | SDK servi par la console à `/sdk/v<protocole>/`, deux modules à version commune, dépôt modèle et jeu local en mode développeur | ✅ Accepté |
 
 ## Créer un ADR
 1. Copie le modèle [ADR-0000](ADR-0000-TEMPLATE.md) dans `docs/adr/`.
