@@ -10,8 +10,7 @@ const configuredHost = import.meta.env.VITE_HOST_IP;
 const configuredServerHost = import.meta.env.VITE_SERVER_URL
   ? new URL(import.meta.env.VITE_SERVER_URL).hostname
   : undefined;
-const isLocalHost = (host: string): boolean =>
-  ['localhost', '127.0.0.1', '[::1]'].includes(host);
+const isLocalHost = (host: string): boolean => ['localhost', '127.0.0.1', '[::1]'].includes(host);
 
 const joinUrl = computed(() => {
   const { protocol, hostname, port } = window.location;
@@ -51,14 +50,57 @@ const joinUrl = computed(() => {
 </template>
 
 <style scoped>
-.host { display: flex; gap: 24px; height: 100vh; padding: 16px; box-sizing: border-box; }
-.left { width: 320px; display: flex; flex-direction: column; align-items: center; }
-.right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-h1 { font-size: 32px; margin: 0 0 16px; }
-h2 { font-size: 18px; margin: 24px 0 8px; }
-.right h2 { margin-top: 0; }
-.qr { background: #fff; padding: 16px; border-radius: 12px; line-height: 0; }
-.url { color: #6ea8ff; font-size: 12px; word-break: break-all; text-align: center; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.chip { background: #23294a; padding: 6px 12px; border-radius: 16px; }
+.host {
+  display: flex;
+  gap: 24px;
+  height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.left {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+h1 {
+  font-size: 32px;
+  margin: 0 0 16px;
+}
+h2 {
+  font-size: 18px;
+  margin: 24px 0 8px;
+}
+.right h2 {
+  margin-top: 0;
+}
+.qr {
+  background: #fff;
+  padding: 16px;
+  border-radius: 12px;
+  line-height: 0;
+}
+.url {
+  color: #6ea8ff;
+  font-size: 12px;
+  word-break: break-all;
+  text-align: center;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.chip {
+  background: #23294a;
+  padding: 6px 12px;
+  border-radius: 16px;
+}
 </style>

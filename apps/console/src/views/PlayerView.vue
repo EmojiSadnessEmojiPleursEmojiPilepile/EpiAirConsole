@@ -38,7 +38,9 @@ function onSend(): void {
   </main>
 
   <main v-else class="chat">
-    <h2>Connecté en tant que {{ name }} <span v-if="!connected" class="error">(hors ligne)</span></h2>
+    <h2>
+      Connecté en tant que {{ name }} <span v-if="!connected" class="error">(hors ligne)</span>
+    </h2>
     <MessageList :messages="messages" />
     <p v-if="error" class="error">{{ error }}</p>
     <div class="send">
@@ -55,11 +57,41 @@ function onSend(): void {
 </template>
 
 <style scoped>
-.center { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
-.chat { height: 100vh; display: flex; flex-direction: column; padding: 16px; box-sizing: border-box; }
-h1 { font-size: 28px; margin: 0 0 16px; }
-h2 { font-size: 18px; margin: 0 0 8px; }
-.center .input { width: 100%; max-width: 400px; margin-bottom: 12px; }
-.send { display: flex; gap: 8px; padding-top: 8px; }
-.send .input { flex: 1; }
+.center {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.chat {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  box-sizing: border-box;
+}
+h1 {
+  font-size: 28px;
+  margin: 0 0 16px;
+}
+h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.center .input {
+  width: 100%;
+  max-width: 400px;
+  margin-bottom: 12px;
+}
+.send {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+.send .input {
+  flex: 1;
+}
 </style>
