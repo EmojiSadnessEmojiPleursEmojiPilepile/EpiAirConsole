@@ -1,5 +1,5 @@
 # Intégration continue : contrôles lancés à chaque PR vers dev ou main.
-# Les jobs lint, format, typecheck, e2e et build viendront avec leurs outils.
+# Les jobs typecheck, e2e et build viendront avec leurs outils.
 name: CI
 
 on:
@@ -28,6 +28,30 @@ jobs:
             exit 1
           fi
           echo "Branche source acceptée : $HEAD_REF -> $BASE_REF"
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
 
   test:
     name: test

@@ -25,10 +25,31 @@ watch(
 </template>
 
 <style scoped>
-.list { flex: 1; overflow-y: auto; min-height: 0; }
-.msg { background: #1a1f38; padding: 10px; border-radius: 10px; margin-bottom: 8px; }
-.name { color: #6ea8ff; font-weight: 700; font-size: 13px; }
-.text { color: #fff; font-size: 16px; word-break: break-word; }
-.msg.big .name { font-size: 18px; }
-.msg.big .text { font-size: 22px; }
+.list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.msg {
+  background: #1a1f38;
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.name {
+  color: #6ea8ff;
+  font-weight: 700;
+  font-size: 13px;
+}
+.text {
+  color: #fff;
+  font-size: 16px;
+  word-break: break-word;
+}
+.msg.big .name {
+  font-size: 18px;
+}
+.msg.big .text {
+  font-size: 22px;
+}
 </style>

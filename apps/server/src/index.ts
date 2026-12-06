@@ -12,9 +12,7 @@ interface ChatMessage {
   text: string;
 }
 
-type ClientMsg =
-  | { type: 'join'; name: string }
-  | { type: 'message'; text: string };
+type ClientMsg = { type: 'join'; name: string } | { type: 'message'; text: string };
 
 type ServerMsg =
   | { type: 'state'; players: string[]; messages: ChatMessage[] }
@@ -64,7 +62,9 @@ const httpServer = createServer(async (req, res) => {
     res.end(body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Front introuvable. Lance "npm run build" à la racine du dépôt (ou utilise "npm run dev").');
+    res.end(
+      'Front introuvable. Lance "npm run build" à la racine du dépôt (ou utilise "npm run dev").',
+    );
   }
 });
 
@@ -91,7 +91,8 @@ function parse(raw: string): ClientMsg | null {
     if (typeof data !== 'object' || data === null) return null;
     const d = data as Record<string, unknown>;
     if (d.type === 'join' && typeof d.name === 'string') return { type: 'join', name: d.name };
-    if (d.type === 'message' && typeof d.text === 'string') return { type: 'message', text: d.text };
+    if (d.type === 'message' && typeof d.text === 'string')
+      return { type: 'message', text: d.text };
     return null;
   } catch {
     return null;
@@ -156,6 +157,6 @@ function lanIPs(): string[] {
 }
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Lobby démarré sur le port ${PORT}`);
-  for (const ip of lanIPs()) console.log(`  → http://${ip}:${PORT}`);
+  console.info(`Lobby démarré sur le port ${PORT}`);
+  for (const ip of lanIPs()) console.info(`  → http://${ip}:${PORT}`);
 });
