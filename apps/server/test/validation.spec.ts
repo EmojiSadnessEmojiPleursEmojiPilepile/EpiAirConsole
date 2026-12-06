@@ -1,7 +1,7 @@
 import { layoutSchema, type ClientMessageType, type ClientPayload } from '@capslock/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomManager, type Room } from '../src/realtime/rooms.ts';
-import { checkRights, checkState, type Sender } from '../src/realtime/validation.ts';
+import { checkRights, checkState, filterPayload, type Sender } from '../src/realtime/validation.ts';
 
 const avatar = { type: 'preset', id: 'robot-01' } as const;
 
@@ -150,5 +150,63 @@ describe('règle 7 : gestion réservée à l’hôte et à la console', () => {
       expect(checkRights(type, asPlayer(host))).toBeNull();
       expect(checkRights(type, asConsole())).toBeNull();
     }
+  });
+});
+
+describe('étape 6 : filtrage des textes', () => {
+  const textLayout = layoutSchema.parse({
+    id: 'quiz',
+    orientation: 'portrait',
+    components: [
+      { id: 'answer', kind: 'text', area: 'center', label, maxLength: 40 },
+      { id: 'sketch', kind: 'drawing', area: 'top', label },
+    ],
+  });
+
+  it('nettoie le pseudo et refuse un pseudo injurieux', () => {
+    const join = { code: room.code, nickname: 'Zo\u200bé', avatar, simulated: false };
+    const sender = { room: undefined, playerId: undefined };
+    expect(filterPayload('room:join', join, sender)).toEqual({
+      ok: true,
+      payload: { ...join, nickname: 'Zoé' },
+    });
+    expect(filterPayload('room:join', { ...join, nickname: 'connard' }, sender)).toMatchObject({
+      ok: false,
+      error: { code: 'nickname-rejected' },
+    });
+  });
+
+  it('masque les mots interdits d’une saisie de texte', () => {
+    room.layouts.set(guest, textLayout);
+    const input = { c: 'answer', k: 'submit', d: 'quel connard' } as const;
+    expect(filterPayload('controller:input', input, asPlayer(guest))).toEqual({
+      ok: true,
+      payload: { ...input, d: 'quel ***' },
+    });
+  });
+
+  it('refuse une saisie vide une fois nettoyée', () => {
+    room.layouts.set(guest, textLayout);
+    const input = { c: 'answer', k: 'submit', d: '\u200b' } as const;
+    expect(filterPayload('controller:input', input, asPlayer(guest))).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-payload' },
+    });
+  });
+
+  it('filtre aussi la description d’un dessin', () => {
+    room.layouts.set(guest, textLayout);
+    const input = { c: 'sketch', k: 'submit', d: 'un gros con' } as const;
+    expect(filterPayload('controller:input', input, asPlayer(guest))).toMatchObject({
+      payload: { d: 'un gros ***' },
+    });
+  });
+
+  it('laisse les autres entrées sans changement', () => {
+    const input = { c: 'jump', k: 'down' } as const;
+    expect(filterPayload('controller:input', input, asPlayer(guest))).toEqual({
+      ok: true,
+      payload: input,
+    });
   });
 });

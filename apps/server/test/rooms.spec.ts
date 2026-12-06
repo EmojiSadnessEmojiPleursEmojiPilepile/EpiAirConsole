@@ -159,3 +159,24 @@ describe('isolation des salons', () => {
     expect(seenByPlayerB).toEqual([]);
   });
 });
+
+describe('filtrage des pseudos', () => {
+  it('refuse un pseudo injurieux avec nickname-rejected', async () => {
+    const { code } = await openRoom(server.port);
+    const socket = await connectClient(server.port, '/controller');
+    const ack = await request(socket, 'room:join', {
+      code,
+      nickname: 'C0nnard',
+      avatar,
+      simulated: false,
+    });
+    expect(ack).toMatchObject({ ok: false, error: { code: 'nickname-rejected' } });
+  });
+
+  it('diffuse le pseudo nettoyé', async () => {
+    const { console: consoleSocket, code } = await openRoom(server.port);
+    const joined = waitFor(consoleSocket, 'room:player-joined');
+    await joinRoom(server.port, code, 'Zo\u200bé');
+    expect((await joined).payload).toMatchObject({ player: { nickname: 'Zoé' } });
+  });
+});
