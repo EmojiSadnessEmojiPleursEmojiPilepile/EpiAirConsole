@@ -3,7 +3,7 @@ import { createServer as createHttpServer, type Server as HttpServer } from 'nod
 import { createServer, type AddressInfo } from 'node:net';
 import type { Server } from 'socket.io';
 import { io, type Socket } from 'socket.io-client';
-import { attachRealtime } from '../src/realtime/socket-server.ts';
+import { attachRealtime, type RealtimeOptions } from '../src/realtime/socket-server.ts';
 
 export interface Envelope {
   v: number;
@@ -26,9 +26,9 @@ export interface TestServer {
   close(): Promise<void>;
 }
 
-export async function startServer(): Promise<TestServer> {
+export async function startServer(options?: RealtimeOptions): Promise<TestServer> {
   const httpServer: HttpServer = createHttpServer();
-  const server = attachRealtime(httpServer);
+  const server = attachRealtime(httpServer, options);
   httpServer.listen(0, '127.0.0.1');
   await once(httpServer, 'listening');
   const { port } = httpServer.address() as AddressInfo;

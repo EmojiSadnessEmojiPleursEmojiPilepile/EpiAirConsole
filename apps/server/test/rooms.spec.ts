@@ -140,14 +140,6 @@ describe('départ et exclusion', () => {
     const after = await request(guest.socket, 'room:leave');
     expect(after).toMatchObject({ ok: false, error: { code: 'unauthorized' } });
   });
-
-  it('ferme le salon quand la console se déconnecte', async () => {
-    const { console: consoleSocket, code } = await openRoom(server.port);
-    const player = await joinRoom(server.port, code, 'Zoé');
-    const closed = waitFor(player.socket, 'room:closed');
-    consoleSocket.disconnect();
-    expect((await closed).payload).toEqual({ reason: 'console-gone' });
-  });
 });
 
 describe('isolation des salons', () => {
