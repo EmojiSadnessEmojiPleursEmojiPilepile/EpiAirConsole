@@ -157,6 +157,6 @@ function lanIPs(): string[] {
 }
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Lobby démarré sur le port ${PORT}`);
-  for (const ip of lanIPs()) console.log(`  → http://${ip}:${PORT}`);
+  console.info(`Lobby démarré sur le port ${PORT}`);
+  for (const ip of lanIPs()) console.info(`  → http://${ip}:${PORT}`);
 });

@@ -29,7 +29,6 @@ function onSend(): void {
       class="input"
       placeholder="Ton pseudo"
       maxlength="24"
-      autofocus
       @keyup.enter="onJoin"
     />
     <button class="button" :disabled="!connected" @click="onJoin">Entrer</button>
