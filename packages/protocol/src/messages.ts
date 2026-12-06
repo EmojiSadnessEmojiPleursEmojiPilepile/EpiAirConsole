@@ -89,9 +89,17 @@ export const serverMessages = {
   error: protocolErrorSchema,
 } as const;
 
+const sessionResponse = z.object({
+  playerId: idSchema,
+  sessionToken: idSchema,
+  isHost: z.boolean(),
+});
+
 export const responses = {
   'room:create': z.object({ code: roomCodeSchema, consoleToken: idSchema }),
-  'room:join': z.object({ playerId: idSchema, sessionToken: idSchema, isHost: z.boolean() }),
+  'room:join': sessionResponse,
+  'room:resume': sessionResponse,
+  'room:resume-console': z.object({}),
 } as const;
 
 export type ClientMessageType = keyof typeof clientMessages;
