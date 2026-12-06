@@ -24,10 +24,12 @@ flowchart LR
     CTL["Manette<br/>Vue 3 + SDK manette"]
   end
   subgraph VM["VM personnelle — Docker Compose"]
-    CDN["Reverse proxy HTTPS<br/>fichiers statiques : console, manette, jeux"]
+    CDN["Reverse proxy HTTPS<br/>fichiers statiques : console, manette, jeux, banque d'assets"]
     SRV["Serveur temps réel<br/>Node.js + Socket.IO"]
     DB[("PostgreSQL<br/>comptes")]
+    GST[("Jeux importés<br/>disque de la VM")]
   end
+  GH["GitHub<br/>releases des jeux extérieurs"]
 
   GAME --- SDKS
   SDKS <-- postMessage --> CON
@@ -36,19 +38,24 @@ flowchart LR
   SRV --- DB
   CDN -. fichiers .-> CON
   CDN -. fichiers .-> CTL
+  CDN -. jeu, banque d'assets .-> GAME
+  GH -. release .-> SRV
+  SRV --- GST
+  GST -. fichiers .-> CDN
 ```
 
 ## 3. Composants
 | Composant | Emplacement | Responsabilité | Ne fait pas |
 |---|---|---|---|
-| Console | `apps/console` | Crée le salon, affiche code + QR code, écran d'attente, catalogue, fin de partie, profils, classements, mode développeur. Charge le jeu dans une iframe et relaie ses messages. | Ne valide pas les actions des joueurs. |
-| Manette | `apps/controller` | Rejoint un salon, affiche la disposition de manette demandée, lit les capteurs, vibre, se reconnecte. | Ne contient aucun code de jeu. |
-| Serveur temps réel | `apps/server` | Salons en mémoire, sessions, reconnexion, changement d'hôte, fermeture des salons inactifs, validation de chaque action, limitation de débit, filtrage des textes, API des comptes. | N'exécute pas la logique des jeux (voir [ADR-0008](../adr/ADR-0008-authority-split.md)). |
+| Console | `apps/console` | Crée le salon, affiche code + QR code, écran d'attente, catalogue, fin de partie, profils, classements, mode développeur (simulateur en iframes de la manette, journal, latence : [ADR-0020](../adr/ADR-0020-controller-simulator.md)). Charge le jeu dans une iframe et relaie ses messages. | Ne valide pas les actions des joueurs. |
+| Manette | `apps/controller` | Rejoint un salon, affiche la disposition de manette demandée avec ses composants Vue, lit les capteurs, vibre, se reconnecte. Mode simulé pour le simulateur de la console. | Ne contient aucun code de jeu. |
+| Serveur temps réel | `apps/server` | Salons en mémoire, sessions, reconnexion, changement d'hôte, fermeture des salons inactifs, validation de chaque action, limitation de débit, filtrage des textes, API des comptes, import des jeux extérieurs ([ADR-0017](../adr/ADR-0017-external-game-import.md)). | N'exécute pas la logique des jeux (voir [ADR-0008](../adr/ADR-0008-authority-split.md)). |
 | Protocole | `packages/protocol` | Schémas Zod et types de tous les messages et du manifeste. | — |
-| SDK écran | `packages/sdk-screen` | API du jeu : joueurs, actions, manettes, messages privés, vibration, partie, tours, scores, succès, options d'accessibilité. Répond au battement de cœur. | N'est pas un moteur de jeu. |
-| SDK manette | `packages/sdk-controller` | Format de description des manettes, rendu des composants, capteurs, vibration, messages privés. | — |
+| SDK écran | `packages/sdk-screen` | API du jeu : joueurs, actions, manettes, messages privés, vibration, partie, tours, scores, succès, options d'accessibilité. Répond au battement de cœur. Servi par la console à `/sdk/v<protocole>/sdk-screen.js` ([ADR-0021](../adr/ADR-0021-sdk-distribution.md)). | N'est pas un moteur de jeu. N'est pas publié sur npm. |
+| SDK manette | `packages/sdk-controller` | API publique de description des manettes : types, fonctions d'aide, format des messages privés, motifs de vibration ([ADR-0018](../adr/ADR-0018-declarative-controllers.md)). Servi par la console à `/sdk/v<protocole>/sdk-controller.js`. | Ne dépend d'aucun framework. Ne contient pas le rendu des composants. |
 | UI partagée | `packages/ui` | Jetons de design, composants communs (boutons, champs, avatars). | — |
-| Jeux | `games/<id>` | Logique et rendu de chaque jeu ; manifeste. | N'importent rien de la plateforme sauf le SDK. |
+| Banque d'assets | `packages/assets` | Assets partagés sous licence libre, décrits dans `assets.json` (auteur, source, licence). Servie par la console à `/assets/bank/` ([ADR-0016](../adr/ADR-0016-shared-asset-bank.md)). | N'accepte aucun asset sans licence libre. |
+| Jeux | `games/<id>`, ou dépôt extérieur importé | Logique et rendu de chaque jeu ; manifeste ; assets propres au jeu et leurs crédits. | N'importent rien de la plateforme sauf le SDK. Accèdent à la banque d'assets par le SDK. |
 | Robots de charge | `tools/load-test` | Simulent des salons et des joueurs. | — |
 | Base de données | PostgreSQL | Comptes, parties terminées, scores, succès, favoris. | Ne stocke ni salons ni invités. |
 
@@ -60,12 +67,13 @@ sequenceDiagram
   participant C as Console
   participant S as Serveur
   participant M as Manette
+  Note over C: Ouverture de la console
   C->>S: room:create
-  S-->>C: room:created (code, jeton console)
+  S-->>C: accusé { code, consoleToken }
   Note over C: Affiche code + QR code
   M->>S: room:join (code, pseudo, avatar)
   S->>S: Valide code, capacité, filtre le pseudo
-  S-->>M: room:joined (jeton de session, rôle)
+  S-->>M: accusé { playerId, sessionToken, isHost }
   S-->>C: room:player-joined
 ```
 
@@ -98,6 +106,22 @@ Détail : [protocole temps réel](REALTIME_PROTOCOL.md).
 ### 4.4 Jeu bloqué
 La console envoie un battement de cœur au jeu. Sans réponse, elle supprime l'iframe et revient à l'écran d'attente. Le salon et les connexions restent intacts ([ADR-0007](../adr/ADR-0007-game-isolation-iframe.md)).
 
+### 4.5 Import d'un jeu extérieur
+```mermaid
+sequenceDiagram
+  participant C as Console ou manette de l'hôte
+  participant S as Serveur
+  participant G as GitHub
+  C->>S: Lien du dépôt
+  S->>G: Demande la release
+  G-->>S: Archive du jeu construit
+  S->>S: Vérifie (taille, chemins, manifeste, crédits)
+  S->>S: Stocke la version de la release
+  S-->>C: Jeu ajouté, marqué « Jeu non vérifié »
+```
+
+Le serveur sert le jeu importé avec une CSP stricte (`connect-src 'none'`). Détail : [ADR-0017](../adr/ADR-0017-external-game-import.md).
+
 ## 5. État et données
 | Donnée | Où | Durée de vie |
 |---|---|---|
@@ -106,6 +130,7 @@ La console envoie un battement de cœur au jeu. Sans réponse, elle supprime l'i
 | Comptes, historique, scores, succès | PostgreSQL | Jusqu'à la suppression du compte |
 | Préférences d'accessibilité d'un invité | `localStorage` du téléphone | Sur l'appareil |
 | Jeton de session | `sessionStorage` du téléphone | Onglet ouvert |
+| Jeux importés | Disque de la VM | Jusqu'à leur suppression (durée à définir) |
 
 Détail : [modèle de données](DATA_MODEL.md).
 
@@ -123,6 +148,12 @@ Détail : [modèle de données](DATA_MODEL.md).
 | Qualité | ESLint, Prettier (en CI) | [0010](../adr/ADR-0010-lint-format-eslint-prettier.md) | ✅ |
 | Hébergement | VM personnelle, Docker Compose, reverse proxy HTTPS | [0011](../adr/ADR-0011-hosting-continuous-deployment.md) | ✅ |
 | Base | PostgreSQL + Prisma, sur la VM | [0012](../adr/ADR-0012-database-postgresql.md) | ✅ |
+| Assets | Banque partagée servie par la console, accès par le SDK | [0016](../adr/ADR-0016-shared-asset-bank.md) | ✅ |
+| Jeux extérieurs | Import par le serveur depuis une release GitHub | [0017](../adr/ADR-0017-external-game-import.md) | ✅ |
+| Manettes | Déclaratives, affichées par la plateforme | [0018](../adr/ADR-0018-declarative-controllers.md) | ✅ |
+| Jeu ↔ console | `MessageChannel`, événements et requêtes | [0019](../adr/ADR-0019-game-console-protocol.md) | ✅ |
+| Mode développeur | Vraie manette dans des iframes, disponible partout | [0020](../adr/ADR-0020-controller-simulator.md) | ✅ |
+| Distribution du SDK | Servi par la console à `/sdk/v<protocole>/` | [0021](../adr/ADR-0021-sdk-distribution.md) | ✅ |
 
 ## 7. Développement local
 1. `npm install` (une seule fois).
