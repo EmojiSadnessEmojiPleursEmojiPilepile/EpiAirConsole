@@ -69,7 +69,7 @@ export const localizedTextSchema = z.object({
 });
 
 export const LAYOUT_MAX_COMPONENTS = 12;
-export const TEXT_INPUT_MAX_LENGTH = 200;
+export const TEXT_INPUT_MAX_LENGTH = 120;
 export const TEXT_INPUT_DEFAULT_MAX_LENGTH = 100;
 export const CHOICES_MIN = 2;
 export const CHOICES_MAX = 8;
