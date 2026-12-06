@@ -63,25 +63,82 @@ export const INPUT_COMPONENT_KINDS = [
 export const DISPLAY_COMPONENT_KINDS = ['label', 'status', 'cards'] as const;
 export const componentKindSchema = z.enum([...INPUT_COMPONENT_KINDS, ...DISPLAY_COMPONENT_KINDS]);
 
-const AREA = '(left|right|center|top|bottom)';
 export const localizedTextSchema = z.object({
   fr: z.string().min(1).max(80),
   en: z.string().min(1).max(80),
 });
 
-// Schéma de base : #51 ajoute les options propres à chaque composant.
-// looseObject garde ces options au lieu de les retirer.
-export const layoutComponentSchema = z.looseObject({
-  id: slugSchema,
-  kind: componentKindSchema,
-  area: z.string().regex(new RegExp(`^${AREA}(-${AREA})?$`)),
-  label: localizedTextSchema,
-});
+export const LAYOUT_MAX_COMPONENTS = 12;
+export const TEXT_INPUT_MAX_LENGTH = 200;
+export const TEXT_INPUT_DEFAULT_MAX_LENGTH = 100;
+export const CHOICES_MIN = 2;
+export const CHOICES_MAX = 8;
 
-export const layoutSchema = z.object({
+const AREA = '(left|right|center|top|bottom)';
+const areaSchema = z.string().regex(new RegExp(`^${AREA}(-${AREA})?$`));
+
+const base = { id: slugSchema, area: areaSchema, label: localizedTextSchema };
+
+export function hasUniqueIds(items: readonly { id: string }[]): boolean {
+  return new Set(items.map((item) => item.id)).size === items.length;
+}
+
+// strictObject : une option mal écrite par un jeu est refusée, pas ignorée en silence.
+const buttonSchema = z.strictObject({ ...base, kind: z.literal('button') });
+const dpadSchema = z.strictObject({
+  ...base,
+  kind: z.literal('dpad'),
+  axes: z.enum(['horizontal', 'vertical', 'both']).default('both'),
+});
+const joystickSchema = z.strictObject({ ...base, kind: z.literal('joystick') });
+const touchpadSchema = z.strictObject({ ...base, kind: z.literal('touchpad') });
+const textSchema = z.strictObject({
+  ...base,
+  kind: z.literal('text'),
+  maxLength: z.int().min(1).max(TEXT_INPUT_MAX_LENGTH).default(TEXT_INPUT_DEFAULT_MAX_LENGTH),
+});
+const choiceSchema = z.strictObject({
+  ...base,
+  kind: z.literal('choice'),
+  choices: z
+    .array(z.strictObject({ id: slugSchema, label: localizedTextSchema }))
+    .min(CHOICES_MIN)
+    .max(CHOICES_MAX)
+    .refine(hasUniqueIds, 'Deux choix ont le même id.'),
+});
+const drawingSchema = z.strictObject({ ...base, kind: z.literal('drawing') });
+const tiltSchema = z.strictObject({ ...base, kind: z.literal('tilt') });
+const labelSchema = z.strictObject({
+  ...base,
+  kind: z.literal('label'),
+  text: localizedTextSchema.optional(),
+});
+const statusSchema = z.strictObject({ ...base, kind: z.literal('status') });
+const cardsSchema = z.strictObject({ ...base, kind: z.literal('cards') });
+
+export const componentSchema = z.discriminatedUnion('kind', [
+  buttonSchema,
+  dpadSchema,
+  joystickSchema,
+  touchpadSchema,
+  textSchema,
+  choiceSchema,
+  drawingSchema,
+  tiltSchema,
+  labelSchema,
+  statusSchema,
+  cardsSchema,
+]);
+export type Component = z.infer<typeof componentSchema>;
+
+export const layoutSchema = z.strictObject({
   id: slugSchema,
   orientation: z.enum(['portrait', 'landscape']),
-  components: z.array(layoutComponentSchema).min(1),
+  components: z
+    .array(componentSchema)
+    .min(1)
+    .max(LAYOUT_MAX_COMPONENTS)
+    .refine(hasUniqueIds, 'Deux composants ont le même id.'),
 });
 export type Layout = z.infer<typeof layoutSchema>;
 
@@ -98,7 +155,7 @@ export const inputEventSchema = z.enum([
   'clear',
 ]);
 
-// `d` dépend du composant : la disposition du joueur le valide (#51).
+// `d` dépend du composant : `matchesLayout` le valide avec la disposition du joueur.
 export const controllerInputSchema = z.object({
   c: slugSchema,
   k: inputEventSchema,
