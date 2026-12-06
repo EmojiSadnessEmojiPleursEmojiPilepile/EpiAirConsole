@@ -89,8 +89,20 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
 
 const serverFixtures: Record<ServerMessageType, Fixture> = {
   'room:state': {
-    valid: { players: [player], hostPlayerId: 'p1', state: 'lobby', currentGameId: null },
-    invalid: { players: [player], hostPlayerId: 'p1', state: 'paused', currentGameId: null },
+    valid: {
+      players: [player],
+      hostPlayerId: 'p1',
+      state: 'lobby',
+      currentGameId: null,
+      paused: false,
+    },
+    invalid: {
+      players: [player],
+      hostPlayerId: 'p1',
+      state: 'paused',
+      currentGameId: null,
+      paused: false,
+    },
   },
   'room:player-joined': { valid: { player }, invalid: { player: { ...player, color: 8 } } },
   'room:player-disconnected': { valid: { playerId: 'p1' }, invalid: {} },
