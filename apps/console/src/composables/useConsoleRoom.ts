@@ -9,6 +9,22 @@ import { io } from 'socket.io-client';
 import { onMounted, onUnmounted, ref } from 'vue';
 
 const createAckSchema = ackSchema(responses['room:create']);
+const resumeAckSchema = ackSchema(responses['room:resume-console']);
+export const CONSOLE_STORAGE_KEY = 'capslock-console';
+
+interface ConsoleSession {
+  code: string;
+  consoleToken: string;
+}
+
+function storedSession(): ConsoleSession | null {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(CONSOLE_STORAGE_KEY) ?? 'null');
+    return responses['room:create'].safeParse(value).data ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export function useConsoleRoom() {
   const code = ref<string | null>(null);
@@ -32,13 +48,34 @@ export function useConsoleRoom() {
     } else if (ack.data.ok) {
       code.value = ack.data.data.code;
       error.value = '';
+      sessionStorage.setItem(CONSOLE_STORAGE_KEY, JSON.stringify(ack.data.data));
     } else {
       error.value = ack.data.error.message;
     }
   }
 
-  socket.on('connect', () => {
-    if (code.value === null) void createRoom();
+  // Après une coupure ou un rechargement, la console reprend son salon pendant le délai de grâce.
+  async function resumeRoom(session: ConsoleSession): Promise<boolean> {
+    const ack = resumeAckSchema.safeParse(
+      await socket.emitWithAck('message', {
+        v: PROTOCOL_VERSION,
+        type: 'room:resume-console',
+        payload: session,
+      }),
+    );
+    if (!ack.success || !ack.data.ok) {
+      sessionStorage.removeItem(CONSOLE_STORAGE_KEY);
+      return false;
+    }
+    code.value = session.code;
+    error.value = '';
+    return true;
+  }
+
+  socket.on('connect', async () => {
+    const session = storedSession();
+    if (session && (await resumeRoom(session))) return;
+    await createRoom();
   });
 
   socket.on('message', (raw: unknown) => {
@@ -51,6 +88,9 @@ export function useConsoleRoom() {
     } else if (message.type === 'room:closed') {
       code.value = null;
       players.value = [];
+      hostPlayerId.value = null;
+      sessionStorage.removeItem(CONSOLE_STORAGE_KEY);
+      if (socket.connected) void createRoom();
     }
   });
 

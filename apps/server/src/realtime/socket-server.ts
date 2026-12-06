@@ -13,7 +13,14 @@ import {
 } from '@capslock/protocol';
 import { Server, type Namespace, type Socket } from 'socket.io';
 import { ROOM_CREATE_LIMIT, ROOM_JOIN_FAILURE_LIMIT, SlidingWindowLimiter } from './rate-limit.ts';
-import { RoomManager, type Notify, type Room } from './rooms.ts';
+import {
+  DEFAULT_TIMINGS,
+  RoomManager,
+  type Notify,
+  type PlayerSession,
+  type Room,
+  type RoomTimings,
+} from './rooms.ts';
 
 export const MESSAGE_EVENT = 'message';
 
@@ -49,6 +56,14 @@ function dataOf(socket: Socket): SocketData {
   return socket.data as SocketData;
 }
 
+function sessionReply(room: Room, player: PlayerSession) {
+  return {
+    playerId: player.playerId,
+    sessionToken: player.sessionToken,
+    isHost: room.hostPlayerId === player.playerId,
+  };
+}
+
 function makeReply(socket: Socket, ack: AckCallback | undefined): Reply {
   return {
     ok: (data = {}) => ack?.({ ok: true, data }),
@@ -60,7 +75,11 @@ function makeReply(socket: Socket, ack: AckCallback | undefined): Reply {
   };
 }
 
-export function attachRealtime(httpServer: HttpServer): Server {
+export interface RealtimeOptions {
+  timings?: Partial<RoomTimings>;
+}
+
+export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions = {}): Server {
   // destroyUpgrade: false laisse passer les connexions du prototype de chat (/ws).
   const io = new Server(httpServer, { destroyUpgrade: false });
   const consoles = io.of('/console');
@@ -73,6 +92,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     if (target.to === 'room') {
       consoles.to(room.code).emit(MESSAGE_EVENT, message);
       controllers.to(room.code).emit(MESSAGE_EVENT, message);
+      if (type === 'room:closed') detachRoom(room);
     } else if (target.to === 'console') {
       consoleSockets.get(room.code)?.emit(MESSAGE_EVENT, message);
     } else {
@@ -80,7 +100,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     }
   };
 
-  const rooms = new RoomManager(notify);
+  const rooms = new RoomManager(notify, { ...DEFAULT_TIMINGS, ...options.timings });
   const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
   const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
 
@@ -110,6 +130,13 @@ export function attachRealtime(httpServer: HttpServer): Server {
     }
     const consoleSocket = consoleSockets.get(room.code);
     if (consoleSocket) detach(consoleSocket);
+  }
+
+  // Un deuxième onglet reprend la place : l'ancienne socket est détachée puis coupée.
+  function replaceSocket(previous: Socket | undefined): void {
+    if (!previous) return;
+    detach(previous);
+    previous.disconnect(true);
   }
 
   function sessionOf(socket: Socket, reply: Reply): { room: Room; playerId: string } | null {
@@ -157,12 +184,41 @@ export function attachRealtime(httpServer: HttpServer): Server {
       }
       const { room, player } = result.value;
       attach(socket, room, player.playerId);
-      reply.ok({
-        playerId: player.playerId,
-        sessionToken: player.sessionToken,
-        isHost: room.hostPlayerId === player.playerId,
-      });
-      rooms.announceJoin(room, player);
+      reply.ok(sessionReply(room, player));
+      rooms.announceJoin(result.value);
+    },
+
+    'room:resume': (socket, payload, reply) => {
+      if (dataOf(socket).code !== undefined) {
+        return reply.error('invalid-state', 'Tu as déjà rejoint un salon.');
+      }
+      const result = rooms.resume(payload.code, payload.sessionToken);
+      if (!result.ok) return reply.error(result.error.code, result.error.message);
+      const { room, player } = result.value;
+      replaceSocket(playerSockets.get(player.playerId));
+      attach(socket, room, player.playerId);
+      reply.ok(sessionReply(room, player));
+      rooms.announceResume(result.value);
+    },
+
+    'room:resume-console': (socket, payload, reply) => {
+      if (dataOf(socket).code !== undefined) {
+        return reply.error('invalid-state', 'Cette console a déjà un salon.');
+      }
+      const result = rooms.resumeConsole(payload.code, payload.consoleToken);
+      if (!result.ok) return reply.error(result.error.code, result.error.message);
+      replaceSocket(consoleSockets.get(payload.code));
+      attach(socket, result.value);
+      reply.ok();
+      rooms.broadcastState(result.value);
+    },
+
+    'room:transfer-host': (socket, payload, reply) => {
+      const session = sessionOf(socket, reply);
+      if (!session) return;
+      const result = rooms.transferHost(session.room, session.playerId, payload.playerId);
+      if (!result.ok) return reply.error(result.error.code, result.error.message);
+      reply.ok();
     },
 
     'room:leave': (socket, _payload, reply) => {
@@ -189,12 +245,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
     const room = code === undefined ? undefined : rooms.get(code);
     detach(socket);
     if (!room) return;
-    if (playerId !== undefined) {
-      rooms.leave(room, playerId, 'left');
-    } else {
-      rooms.close(room, 'console-gone');
-      detachRoom(room);
-    }
+    if (playerId !== undefined) rooms.disconnect(room, playerId);
+    else rooms.disconnectConsole(room);
   }
 
   function listen(socket: Socket, allowed: readonly ClientMessageType[]): void {

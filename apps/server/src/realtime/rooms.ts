@@ -1,4 +1,4 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
@@ -11,6 +11,20 @@ import {
 
 const ROOM_CODE_COUNT = 10 ** ROOM_CODE_LENGTH;
 const TOKEN_BYTES = 24;
+
+export interface RoomTimings {
+  gracePeriodMs: number;
+  hostDelayMs: number;
+  consoleGraceMs: number;
+  inactiveRoomMs: number;
+}
+
+export const DEFAULT_TIMINGS: RoomTimings = {
+  gracePeriodMs: 120_000,
+  hostDelayMs: 10_000,
+  consoleGraceMs: 120_000,
+  inactiveRoomMs: 10 * 60_000,
+};
 
 export type RoomState = 'lobby' | 'in-game' | 'results';
 
@@ -28,11 +42,15 @@ export interface PlayerSession {
 export interface Room {
   code: string;
   consoleToken: string;
+  consoleConnected: boolean;
   hostPlayerId: string | null;
+  // Vrai quand le délai d'hôte est dépassé sans autre joueur connecté pour reprendre le rôle.
+  hostExpired: boolean;
   players: PlayerSession[];
   state: RoomState;
   currentGameId: string | null;
   nextJoinOrder: number;
+  timers: Map<string, ReturnType<typeof setTimeout>>;
 }
 
 export type Target = { to: 'room' } | { to: 'console' } | { to: 'player'; playerId: string };
@@ -45,6 +63,12 @@ export type Notify = <T extends ServerMessageType>(
 ) => void;
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ProtocolError };
+
+export interface Arrival {
+  room: Room;
+  player: PlayerSession;
+  hostChanged: boolean;
+}
 
 export interface JoinRequest {
   nickname: string;
@@ -60,12 +84,25 @@ function newToken(): string {
   return randomBytes(TOKEN_BYTES).toString('base64url');
 }
 
+function sameToken(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+const graceKey = (playerId: string) => `grace:${playerId}`;
+const HOST_KEY = 'host';
+const CONSOLE_KEY = 'console';
+const INACTIVE_KEY = 'inactive';
+
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
-  protected readonly notify: Notify;
+  private readonly notify: Notify;
+  private readonly timings: RoomTimings;
 
-  constructor(notify: Notify) {
+  constructor(notify: Notify, timings: RoomTimings = DEFAULT_TIMINGS) {
     this.notify = notify;
+    this.timings = timings;
   }
 
   get(code: string): Room | undefined {
@@ -80,17 +117,21 @@ export class RoomManager {
     const room: Room = {
       code,
       consoleToken: newToken(),
+      consoleConnected: true,
       hostPlayerId: null,
+      hostExpired: false,
       players: [],
       state: 'lobby',
       currentGameId: null,
       nextJoinOrder: 0,
+      timers: new Map(),
     };
     this.rooms.set(code, room);
+    this.watchActivity(room);
     return room;
   }
 
-  join(code: string, request: JoinRequest): Result<{ room: Room; player: PlayerSession }> {
+  join(code: string, request: JoinRequest): Result<Arrival> {
     const room = this.rooms.get(code);
     if (!room) return fail('room-not-found', `Aucun salon ouvert avec le code ${code}.`);
     if (room.players.length >= MAX_PLAYERS) {
@@ -107,16 +148,48 @@ export class RoomManager {
       simulated: request.simulated,
     };
     room.players.push(player);
-    if (room.hostPlayerId === null) room.hostPlayerId = player.playerId;
-    return { ok: true, value: { room, player } };
+    return { ok: true, value: { room, player, hostChanged: this.claimHost(room, player) } };
   }
 
-  // Séparé de join : le serveur range la socket dans le salon avant les annonces.
-  announceJoin(room: Room, player: PlayerSession): void {
+  // Séparé de join et de resume : le serveur range la socket dans le salon avant les annonces.
+  announceJoin({ room, player, hostChanged }: Arrival): void {
     this.notify(room, { to: 'room' }, 'room:player-joined', { player: toPublic(player) });
-    if (room.hostPlayerId === player.playerId) {
-      this.notify(room, { to: 'room' }, 'room:host-changed', { hostPlayerId: player.playerId });
+    this.afterConnect(room, hostChanged);
+  }
+
+  resume(code: string, sessionToken: string): Result<Arrival> {
+    const room = this.rooms.get(code);
+    const player = room?.players.find((p) => sameToken(p.sessionToken, sessionToken));
+    if (!room || !player) {
+      return fail('unauthorized', 'Session inconnue ou expirée. Rejoins le salon avec son code.');
     }
+    this.cancel(room, graceKey(player.playerId));
+    if (room.hostPlayerId === player.playerId) this.cancel(room, HOST_KEY);
+    player.status = 'connected';
+    return { ok: true, value: { room, player, hostChanged: this.claimHost(room, player) } };
+  }
+
+  announceResume({ room, player, hostChanged }: Arrival): void {
+    this.notify(room, { to: 'room' }, 'room:player-resumed', { playerId: player.playerId });
+    this.afterConnect(room, hostChanged);
+  }
+
+  disconnect(room: Room, playerId: string): void {
+    const player = room.players.find((p) => p.playerId === playerId);
+    if (!player || player.status === 'disconnected') return;
+    player.status = 'disconnected';
+    this.notify(room, { to: 'room' }, 'room:player-disconnected', { playerId });
+    this.schedule(room, graceKey(playerId), this.timings.gracePeriodMs, () =>
+      this.leave(room, playerId, 'timeout'),
+    );
+    if (room.hostPlayerId === playerId) {
+      this.schedule(room, HOST_KEY, this.timings.hostDelayMs, () => {
+        room.hostExpired = true;
+        this.chooseNewHost(room);
+        this.broadcastState(room);
+      });
+    }
+    this.watchActivity(room);
     this.broadcastState(room);
   }
 
@@ -124,8 +197,14 @@ export class RoomManager {
     const index = room.players.findIndex((player) => player.playerId === playerId);
     if (index === -1) return;
     room.players.splice(index, 1);
+    this.cancel(room, graceKey(playerId));
     this.notify(room, { to: 'room' }, 'room:player-left', { playerId, reason });
-    if (room.hostPlayerId === playerId) this.chooseNewHost(room);
+    if (room.hostPlayerId === playerId) {
+      this.cancel(room, HOST_KEY);
+      room.hostPlayerId = null;
+      this.chooseNewHost(room);
+    }
+    this.watchActivity(room);
     this.broadcastState(room);
   }
 
@@ -142,8 +221,43 @@ export class RoomManager {
     return { ok: true, value: target };
   }
 
+  transferHost(room: Room, byPlayerId: string, targetId: string): Result<null> {
+    if (room.hostPlayerId !== byPlayerId) {
+      return fail('forbidden', "Seul l'hôte peut donner son rôle.");
+    }
+    if (room.state !== 'lobby') {
+      return fail('invalid-state', 'Le rôle d’hôte se donne seulement dans le salon.');
+    }
+    const target = room.players.find((player) => player.playerId === targetId);
+    if (!target || target.status !== 'connected' || targetId === byPlayerId) {
+      return fail('invalid-state', 'Ce joueur ne peut pas devenir hôte.');
+    }
+    this.setHost(room, targetId);
+    this.broadcastState(room);
+    return { ok: true, value: null };
+  }
+
+  disconnectConsole(room: Room): void {
+    room.consoleConnected = false;
+    this.schedule(room, CONSOLE_KEY, this.timings.consoleGraceMs, () =>
+      this.close(room, 'console-gone'),
+    );
+  }
+
+  resumeConsole(code: string, consoleToken: string): Result<Room> {
+    const room = this.rooms.get(code);
+    if (!room || !sameToken(room.consoleToken, consoleToken)) {
+      return fail('unauthorized', 'Salon inconnu ou jeton de console faux.');
+    }
+    this.cancel(room, CONSOLE_KEY);
+    room.consoleConnected = true;
+    return { ok: true, value: room };
+  }
+
   close(room: Room, reason: 'inactive' | 'console-gone'): void {
     if (!this.rooms.delete(room.code)) return;
+    for (const timer of room.timers.values()) clearTimeout(timer);
+    room.timers.clear();
     this.notify(room, { to: 'room' }, 'room:closed', { reason });
   }
 
@@ -156,18 +270,69 @@ export class RoomManager {
     });
   }
 
-  protected setHost(room: Room, playerId: string | null): void {
-    room.hostPlayerId = playerId;
-    if (playerId !== null) {
-      this.notify(room, { to: 'room' }, 'room:host-changed', { hostPlayerId: playerId });
+  // Donne le rôle au joueur qui arrive si personne ne le tient ; ne prévient personne.
+  private claimHost(room: Room, player: PlayerSession): boolean {
+    const host = room.players.find((p) => p.playerId === room.hostPlayerId);
+    if (host === player) {
+      room.hostExpired = false;
+      return false;
     }
+    if (host && !(room.hostExpired && host.status === 'disconnected')) return false;
+    room.hostPlayerId = player.playerId;
+    room.hostExpired = false;
+    this.cancel(room, HOST_KEY);
+    return true;
   }
 
-  protected chooseNewHost(room: Room): void {
+  private afterConnect(room: Room, hostChanged: boolean): void {
+    if (hostChanged && room.hostPlayerId !== null) {
+      this.notify(room, { to: 'room' }, 'room:host-changed', { hostPlayerId: room.hostPlayerId });
+    }
+    this.watchActivity(room);
+    this.broadcastState(room);
+  }
+
+  private setHost(room: Room, playerId: string): void {
+    room.hostPlayerId = playerId;
+    room.hostExpired = false;
+    this.cancel(room, HOST_KEY);
+    this.notify(room, { to: 'room' }, 'room:host-changed', { hostPlayerId: playerId });
+  }
+
+  private chooseNewHost(room: Room): void {
     const next = room.players
       .filter((player) => player.status === 'connected' && player.playerId !== room.hostPlayerId)
       .sort((a, b) => a.joinOrder - b.joinOrder)[0];
-    this.setHost(room, next?.playerId ?? null);
+    if (next) this.setHost(room, next.playerId);
+  }
+
+  // Le délai d'inactivité court tant qu'aucun joueur n'est connecté.
+  private watchActivity(room: Room): void {
+    if (room.players.some((player) => player.status === 'connected')) {
+      this.cancel(room, INACTIVE_KEY);
+    } else if (!room.timers.has(INACTIVE_KEY)) {
+      this.schedule(room, INACTIVE_KEY, this.timings.inactiveRoomMs, () =>
+        this.close(room, 'inactive'),
+      );
+    }
+  }
+
+  private schedule(room: Room, key: string, delayMs: number, action: () => void): void {
+    this.cancel(room, key);
+    room.timers.set(
+      key,
+      setTimeout(() => {
+        room.timers.delete(key);
+        action();
+      }, delayMs),
+    );
+  }
+
+  private cancel(room: Room, key: string): void {
+    const timer = room.timers.get(key);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    room.timers.delete(key);
   }
 
   private freeColor(room: Room): number {
