@@ -12,7 +12,9 @@
   "scripts": {
     "dev": "concurrently --names server,console --prefix-colors blue,magenta --kill-others-on-fail \"npm run dev -w @capslock/server\" \"npm run dev -w @capslock/console\"",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
