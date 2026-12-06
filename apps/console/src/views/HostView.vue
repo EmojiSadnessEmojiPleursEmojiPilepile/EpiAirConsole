@@ -2,9 +2,16 @@
 import { computed } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import MessageList from '../components/MessageList.vue';
+import { useConsoleRoom } from '../composables/useConsoleRoom';
 import { useLobby } from '../composables/useLobby';
 
-const { players, messages, connected } = useLobby('host');
+const { messages, connected } = useLobby('host');
+const { code, players, hostPlayerId, error } = useConsoleRoom();
+
+// Deux groupes de 4 chiffres : plus facile à lire et à dicter.
+const displayCode = computed(() =>
+  code.value ? code.value.replace(/^(\d{4})(\d{4})$/, '$1 $2') : '',
+);
 
 const configuredHost = import.meta.env.VITE_HOST_IP;
 const configuredServerHost = import.meta.env.VITE_SERVER_URL
@@ -21,7 +28,8 @@ const joinUrl = computed(() => {
       : configuredServerHost && !isLocalHost(configuredServerHost)
         ? configuredServerHost
         : hostname);
-  return `${protocol}//${host}${port ? ':' + port : ''}/?mode=join`;
+  const room = code.value ? `&code=${code.value}` : '';
+  return `${protocol}//${host}${port ? ':' + port : ''}/?mode=join${room}`;
 });
 </script>
 
@@ -29,6 +37,11 @@ const joinUrl = computed(() => {
   <main class="host">
     <section class="left">
       <h1>Lobby</h1>
+      <template v-if="displayCode">
+        <p class="muted">Code du salon</p>
+        <p class="code">{{ displayCode }}</p>
+      </template>
+      <p v-else-if="error" class="error">{{ error }}</p>
       <div class="qr"><QrcodeVue :value="joinUrl" :size="240" level="M" /></div>
       <p class="muted">Scanne pour rejoindre</p>
       <p class="url">{{ joinUrl }}</p>
@@ -38,7 +51,9 @@ const joinUrl = computed(() => {
         <span v-if="!connected" class="error">— serveur injoignable</span>
       </h2>
       <div class="chips">
-        <span v-for="(p, i) in players" :key="i" class="chip">{{ p }}</span>
+        <span v-for="p in players" :key="p.playerId" class="chip">
+          {{ p.nickname }}<span v-if="p.playerId === hostPlayerId"> (hôte)</span>
+        </span>
       </div>
     </section>
 
@@ -79,6 +94,12 @@ h2 {
 }
 .right h2 {
   margin-top: 0;
+}
+.code {
+  font-size: 40px;
+  font-weight: bold;
+  letter-spacing: 4px;
+  margin: 0 0 16px;
 }
 .qr {
   background: #fff;

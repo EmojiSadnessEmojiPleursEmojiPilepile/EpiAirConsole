@@ -21,6 +21,10 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
           ws: true,
         },
+        '/socket.io': {
+          target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
+          ws: true,
+        },
       },
     },
   };
