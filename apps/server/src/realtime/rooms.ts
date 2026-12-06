@@ -3,6 +3,7 @@ import {
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
   ROOM_CODE_LENGTH,
+  type AccessibilityOptions,
   type Layout,
   type ProtocolError,
   type PublicPlayer,
@@ -38,6 +39,7 @@ export interface PlayerSession {
   status: 'connected' | 'disconnected';
   joinOrder: number;
   simulated: boolean;
+  accessibility: AccessibilityOptions | null;
 }
 
 export interface Room {
@@ -50,6 +52,8 @@ export interface Room {
   players: PlayerSession[];
   state: RoomState;
   currentGameId: string | null;
+  matchId: string | null;
+  paused: boolean;
   nextJoinOrder: number;
   // Disposition affichée sur chaque manette ; le serveur y vérifie les entrées.
   layouts: Map<string, Layout>;
@@ -128,6 +132,8 @@ export class RoomManager {
       players: [],
       state: 'lobby',
       currentGameId: null,
+      matchId: null,
+      paused: false,
       nextJoinOrder: 0,
       layouts: new Map(),
       turnPlayerId: null,
@@ -153,6 +159,7 @@ export class RoomManager {
       status: 'connected',
       joinOrder: room.nextJoinOrder++,
       simulated: request.simulated,
+      accessibility: null,
     };
     room.players.push(player);
     return { ok: true, value: { room, player, hostChanged: this.claimHost(room, player) } };
@@ -275,6 +282,7 @@ export class RoomManager {
       hostPlayerId: room.hostPlayerId,
       state: room.state,
       currentGameId: room.currentGameId,
+      paused: room.paused,
     });
   }
 

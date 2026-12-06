@@ -69,6 +69,7 @@ export const serverMessages = {
     hostPlayerId: idSchema.nullable(),
     state: roomStateSchema,
     currentGameId: slugSchema.nullable(),
+    paused: z.boolean(),
   }),
   'room:player-joined': z.object({ player: publicPlayerSchema }),
   'room:player-disconnected': playerRef,

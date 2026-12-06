@@ -1,0 +1,223 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  joinRoom,
+  openRoom,
+  record,
+  request,
+  settle,
+  startServer,
+  waitFor,
+  connectClient,
+  type JoinedPlayer,
+  type TestServer,
+} from './helpers.ts';
+import { buttonLayout, demoManifest } from './fixtures/manifest.ts';
+import type { Socket } from 'socket.io-client';
+
+let server: TestServer;
+let consoleSocket: Socket;
+let code: string;
+let host: JoinedPlayer;
+let guest: JoinedPlayer;
+
+const accessibility = {
+  colorblindMode: 'none',
+  textSize: 'normal',
+  slowMode: false,
+  soundCaptions: false,
+  noFlashing: false,
+  noVibration: false,
+};
+
+beforeEach(async () => {
+  server = await startServer({ games: new Map([['demo-game', demoManifest()]]) });
+  ({ console: consoleSocket, code } = await openRoom(server.port));
+  host = await joinRoom(server.port, code, 'Zoé');
+  guest = await joinRoom(server.port, code, 'Malo');
+});
+
+afterEach(() => server.close());
+
+async function launch(): Promise<void> {
+  expect(await request(host.socket, 'game:select', { gameId: 'demo-game' })).toMatchObject({
+    ok: true,
+  });
+  expect(await request(host.socket, 'game:launch')).toMatchObject({ ok: true });
+}
+
+async function showLayout(target: 'all' | string[] = 'all'): Promise<void> {
+  const ack = await request(consoleSocket, 'game:set-controller', { target, layout: buttonLayout });
+  expect(ack).toEqual({ ok: true, data: {} });
+}
+
+describe('choix et lancement', () => {
+  it('refuse un jeu inconnu et un lancement sans jeu', async () => {
+    const unknown = await request(host.socket, 'game:select', { gameId: 'absent' });
+    expect(unknown).toMatchObject({ ok: false, error: { code: 'invalid-state' } });
+    const early = await request(consoleSocket, 'game:launch');
+    expect(early).toMatchObject({ ok: false, error: { code: 'invalid-state' } });
+  });
+
+  it('envoie game:started à tous et passe le salon en partie', async () => {
+    const started = waitFor(guest.socket, 'game:started');
+    const state = waitFor(consoleSocket, 'room:state', (p) => p.state === 'in-game');
+    await launch();
+    expect((await started).payload).toEqual({ gameId: 'demo-game', matchId: expect.any(String) });
+    expect(await state).toMatchObject({
+      payload: { state: 'in-game', currentGameId: 'demo-game', paused: false },
+    });
+  });
+
+  it('laisse aussi la console choisir et lancer', async () => {
+    expect(await request(consoleSocket, 'game:select', { gameId: 'demo-game' })).toMatchObject({
+      ok: true,
+    });
+    expect(await request(consoleSocket, 'game:launch')).toMatchObject({ ok: true });
+  });
+});
+
+describe('dispositions de manette', () => {
+  it('refuse un composant absent de controllerComponents', async () => {
+    await launch();
+    const layout = {
+      ...buttonLayout,
+      components: [{ id: 'aim', kind: 'joystick', area: 'left', label: { fr: 'a', en: 'a' } }],
+    };
+    const ack = await request(consoleSocket, 'game:set-controller', { target: 'all', layout });
+    expect(ack).toMatchObject({ ok: false, error: { code: 'invalid-payload' } });
+  });
+
+  it('envoie controller:layout aux seuls joueurs ciblés', async () => {
+    await launch();
+    const seenByGuest = record(guest.socket);
+    const layout = waitFor(host.socket, 'controller:layout');
+    await showLayout([host.playerId]);
+    expect((await layout).payload).toMatchObject({ layout: { id: 'jeu' } });
+    await settle();
+    expect(seenByGuest.map((m) => m.type)).not.toContain('controller:layout');
+  });
+
+  it('renvoie la disposition au joueur qui reprend sa session', async () => {
+    await launch();
+    await showLayout();
+    guest.socket.disconnect();
+    const socket = await connectClient(server.port, '/controller');
+    const layout = waitFor(socket, 'controller:layout');
+    await request(socket, 'room:resume', { code, sessionToken: guest.sessionToken });
+    expect((await layout).payload).toMatchObject({ layout: { id: 'jeu' } });
+  });
+});
+
+describe('relais des messages', () => {
+  it('transforme controller:input en game:input avec l’horodatage serveur', async () => {
+    await launch();
+    await showLayout();
+    const input = waitFor(consoleSocket, 'game:input');
+    const before = Date.now();
+    await request(guest.socket, 'controller:input', { c: 'jump', k: 'down' });
+    const { payload } = await input;
+    expect(payload).toMatchObject({ playerId: guest.playerId, c: 'jump', k: 'down' });
+    expect(payload.t).toBeGreaterThanOrEqual(before);
+  });
+
+  it('n’envoie un message privé qu’à son destinataire', async () => {
+    await launch();
+    await showLayout();
+    const seenByHost = record(host.socket);
+    const seenByConsole = record(consoleSocket);
+    const received = waitFor(guest.socket, 'controller:private');
+    const value = [{ id: 'carte-1', text: 'As de pique' }];
+    const ack = await request(consoleSocket, 'game:private', {
+      playerId: guest.playerId,
+      component: 'hand',
+      value,
+    });
+    expect(ack).toEqual({ ok: true, data: {} });
+    expect((await received).payload).toEqual({ component: 'hand', value });
+    await settle();
+    expect(JSON.stringify([...seenByHost, ...seenByConsole])).not.toContain('As de pique');
+  });
+
+  it('envoie la vibration au seul joueur ciblé, sauf avec l’option sans vibration', async () => {
+    const options = waitFor(consoleSocket, 'room:accessibility');
+    await request(guest.socket, 'player:accessibility', {
+      options: { ...accessibility, noVibration: true },
+    });
+    expect((await options).payload).toMatchObject({
+      playerId: guest.playerId,
+      options: { noVibration: true },
+    });
+
+    const seenByGuest = record(guest.socket);
+    const haptics = waitFor(host.socket, 'controller:haptics');
+    for (const player of [host, guest]) {
+      const ack = await request(consoleSocket, 'game:haptics', {
+        playerId: player.playerId,
+        pattern: [100, 50, 100],
+      });
+      expect(ack).toEqual({ ok: true, data: {} });
+    }
+    expect((await haptics).payload).toEqual({ pattern: [100, 50, 100] });
+    await settle();
+    expect(seenByGuest.map((m) => m.type)).not.toContain('controller:haptics');
+  });
+});
+
+describe('tours, pause et fin', () => {
+  it('refuse l’entrée d’un joueur hors de son tour', async () => {
+    await launch();
+    await showLayout();
+    expect(await request(consoleSocket, 'game:turn', { playerId: host.playerId })).toEqual({
+      ok: true,
+      data: {},
+    });
+    const refused = await request(guest.socket, 'controller:input', { c: 'jump', k: 'down' });
+    expect(refused).toMatchObject({ ok: false, error: { code: 'invalid-state' } });
+    const accepted = await request(host.socket, 'controller:input', { c: 'jump', k: 'down' });
+    expect(accepted).toEqual({ ok: true, data: {} });
+  });
+
+  it('diffuse la pause et la reprise dans room:state', async () => {
+    await launch();
+    const paused = waitFor(guest.socket, 'room:state', (p) => p.paused === true);
+    expect(await request(host.socket, 'game:pause')).toEqual({ ok: true, data: {} });
+    expect((await paused).payload).toMatchObject({ paused: true });
+    const again = await request(consoleSocket, 'game:pause');
+    expect(again).toMatchObject({ ok: false, error: { code: 'invalid-state' } });
+    const resumed = waitFor(guest.socket, 'room:state', (p) => p.paused === false);
+    expect(await request(consoleSocket, 'game:resume')).toEqual({ ok: true, data: {} });
+    expect((await resumed).payload).toMatchObject({ paused: false });
+  });
+
+  it('passe aux résultats à la fin et refuse ensuite les entrées', async () => {
+    await launch();
+    await showLayout();
+    const results = waitFor(host.socket, 'room:state', (p) => p.state === 'results');
+    const ack = await request(consoleSocket, 'game:end', {
+      results: [{ playerId: host.playerId, score: 12, rank: 1 }],
+    });
+    expect(ack).toEqual({ ok: true, data: {} });
+    expect((await results).payload).toMatchObject({ state: 'results' });
+    const late = await request(guest.socket, 'controller:input', { c: 'jump', k: 'down' });
+    expect(late).toMatchObject({ ok: false, error: { code: 'invalid-state' } });
+  });
+
+  it('revient au salon quand le jeu plante', async () => {
+    await launch();
+    const lobby = waitFor(host.socket, 'room:state', (p) => p.state === 'lobby');
+    const ack = await request(consoleSocket, 'game:crashed', { reason: 'Erreur de test' });
+    expect(ack).toEqual({ ok: true, data: {} });
+    expect((await lobby).payload).toMatchObject({ state: 'lobby', currentGameId: 'demo-game' });
+  });
+
+  it('accepte un succès et répond au ping', async () => {
+    const ack = await request(consoleSocket, 'game:achievement', {
+      playerId: host.playerId,
+      achievementId: 'premier-saut',
+    });
+    expect(ack).toEqual({ ok: true, data: {} });
+    const pong = waitFor(guest.socket, 'net:pong');
+    guest.socket.emit('message', { v: 1, type: 'net:ping', payload: { clientTime: 1 } });
+    expect((await pong).payload).toMatchObject({ clientTime: 1 });
+  });
+});

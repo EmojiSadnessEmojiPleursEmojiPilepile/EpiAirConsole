@@ -4,6 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import { loadGames } from './realtime/games.ts';
 import { attachRealtime } from './realtime/socket-server.ts';
 
 // ---------- Types (protocole partagé avec le front) ----------
@@ -34,6 +35,7 @@ let nextMessageId = 1;
 
 // ---------- Fichiers statiques (build de la console : apps/console/dist) ----------
 const DIST = resolve(fileURLToPath(new URL('../../console/dist', import.meta.url)));
+const GAMES_DIR = fileURLToPath(new URL('../../../games', import.meta.url));
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -76,7 +78,9 @@ httpServer.on('upgrade', (req, socket, head) => {
   if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return;
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
-attachRealtime(httpServer);
+const games = await loadGames(GAMES_DIR);
+console.info(`Jeux chargés : ${games.size}`);
+attachRealtime(httpServer, { games });
 const alive = new WeakSet<WebSocket>();
 
 function send(ws: WebSocket, msg: ServerMsg): void {
