@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import MessageList from '../components/MessageList.vue';
+import { useControllerRoom } from '../composables/useControllerRoom';
 import { useLobby } from '../composables/useLobby';
 
 const { messages, connected, joined, error, join, sendMessage } = useLobby('player');
+const { error: roomError, join: joinRoom } = useControllerRoom();
+const roomCode = new URLSearchParams(window.location.search).get('code');
 
 const name = ref('');
 const text = ref('');
 
-function onJoin(): void {
+async function onJoin(): Promise<void> {
   const n = name.value.trim();
-  if (n) join(n);
+  if (!n) return;
+  if (roomCode && !(await joinRoom(roomCode, n))) return;
+  join(n);
 }
 
 function onSend(): void {
@@ -28,11 +33,12 @@ function onSend(): void {
       v-model="name"
       class="input"
       placeholder="Ton pseudo"
-      maxlength="24"
+      maxlength="16"
       @keyup.enter="onJoin"
     />
     <button class="button" :disabled="!connected" @click="onJoin">Entrer</button>
     <p v-if="!connected" class="error">Serveur injoignable…</p>
+    <p v-else-if="roomError" class="error">{{ roomError }}</p>
     <p v-else-if="error" class="error">{{ error }}</p>
   </main>
 

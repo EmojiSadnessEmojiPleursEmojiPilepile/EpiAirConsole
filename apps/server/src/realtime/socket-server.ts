@@ -5,71 +5,221 @@ import {
   controllerMessageTypes,
   parseClientMessage,
   type Ack,
-  type ClientMessage,
   type ClientMessageType,
+  type ClientPayload,
   type ProtocolError,
   type ServerMessageType,
   type ServerPayload,
 } from '@capslock/protocol';
-import { Server, type Socket } from 'socket.io';
+import { Server, type Namespace, type Socket } from 'socket.io';
+import { ROOM_CREATE_LIMIT, ROOM_JOIN_FAILURE_LIMIT, SlidingWindowLimiter } from './rate-limit.ts';
+import { RoomManager, type Notify, type Room } from './rooms.ts';
 
 export const MESSAGE_EVENT = 'message';
 
 type AckCallback = (ack: Ack<unknown>) => void;
 
-type Handler = (socket: Socket, message: ClientMessage, ack: AckCallback | undefined) => void;
+interface SocketData {
+  code?: string;
+  playerId?: string;
+}
 
-// Les autres types arrivent avec la gestion des salons (#54) et la validation (#56).
-const handlers: Partial<Record<ClientMessageType, Handler>> = {
-  'net:ping': (socket, message) => {
-    if (message.type !== 'net:ping') return;
-    send(socket, 'net:pong', { clientTime: message.payload.clientTime, serverTime: Date.now() });
-  },
+interface Reply {
+  ok(data?: unknown): void;
+  error(code: ProtocolError['code'], message: string): void;
+}
+
+type Handlers = {
+  [T in ClientMessageType]?: (socket: Socket, payload: ClientPayload<T>, reply: Reply) => void;
 };
+
+function envelope<T extends ServerMessageType>(type: T, payload: ServerPayload<T>) {
+  return { v: PROTOCOL_VERSION, type, payload };
+}
 
 export function send<T extends ServerMessageType>(
   socket: Socket,
   type: T,
   payload: ServerPayload<T>,
 ): void {
-  socket.emit(MESSAGE_EVENT, { v: PROTOCOL_VERSION, type, payload });
+  socket.emit(MESSAGE_EVENT, envelope(type, payload));
 }
 
-function reject(socket: Socket, error: ProtocolError, ack: AckCallback | undefined): void {
-  if (ack) ack({ ok: false, error });
-  else send(socket, 'error', error);
+function dataOf(socket: Socket): SocketData {
+  return socket.data as SocketData;
 }
 
-function listen(socket: Socket, allowed: readonly ClientMessageType[]): void {
-  socket.on(MESSAGE_EVENT, (raw: unknown, ack?: unknown) => {
-    const callback = typeof ack === 'function' ? (ack as AckCallback) : undefined;
-    const parsed = parseClientMessage(raw);
-    if (!parsed.ok) return reject(socket, parsed.error, callback);
-
-    const { type } = parsed.message;
-    if (!allowed.includes(type)) {
-      return reject(
-        socket,
-        { code: 'forbidden', message: `${type} n'est pas permis sur ${socket.nsp.name}.` },
-        callback,
-      );
-    }
-    const handler = handlers[type];
-    if (!handler) {
-      return reject(
-        socket,
-        { code: 'unknown-type', message: `${type} n'est pas encore géré par le serveur.` },
-        callback,
-      );
-    }
-    handler(socket, parsed.message, callback);
-  });
+function makeReply(socket: Socket, ack: AckCallback | undefined): Reply {
+  return {
+    ok: (data = {}) => ack?.({ ok: true, data }),
+    error: (code, message) => {
+      const error = { code, message };
+      if (ack) ack({ ok: false, error });
+      else send(socket, 'error', error);
+    },
+  };
 }
 
 export function attachRealtime(httpServer: HttpServer): Server {
   // destroyUpgrade: false laisse passer les connexions du prototype de chat (/ws).
   const io = new Server(httpServer, { destroyUpgrade: false });
-  io.of('/console').on('connection', (socket) => listen(socket, consoleMessageTypes));
-  io.of('/controller').on('connection', (socket) => listen(socket, controllerMessageTypes));
+  const consoles = io.of('/console');
+  const controllers = io.of('/controller');
+  const consoleSockets = new Map<string, Socket>();
+  const playerSockets = new Map<string, Socket>();
+
+  const notify: Notify = (room, target, type, payload) => {
+    const message = envelope(type, payload);
+    if (target.to === 'room') {
+      consoles.to(room.code).emit(MESSAGE_EVENT, message);
+      controllers.to(room.code).emit(MESSAGE_EVENT, message);
+    } else if (target.to === 'console') {
+      consoleSockets.get(room.code)?.emit(MESSAGE_EVENT, message);
+    } else {
+      playerSockets.get(target.playerId)?.emit(MESSAGE_EVENT, message);
+    }
+  };
+
+  const rooms = new RoomManager(notify);
+  const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
+  const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
+
+  function attach(socket: Socket, room: Room, playerId?: string): void {
+    void socket.join(room.code);
+    dataOf(socket).code = room.code;
+    if (playerId === undefined) {
+      consoleSockets.set(room.code, socket);
+    } else {
+      dataOf(socket).playerId = playerId;
+      playerSockets.set(playerId, socket);
+    }
+  }
+
+  function detach(socket: Socket): void {
+    const { code, playerId } = dataOf(socket);
+    if (code !== undefined) void socket.leave(code);
+    if (playerId !== undefined) playerSockets.delete(playerId);
+    else if (code !== undefined && consoleSockets.get(code) === socket) consoleSockets.delete(code);
+    socket.data = {};
+  }
+
+  function detachRoom(room: Room): void {
+    for (const player of room.players) {
+      const socket = playerSockets.get(player.playerId);
+      if (socket) detach(socket);
+    }
+    const consoleSocket = consoleSockets.get(room.code);
+    if (consoleSocket) detach(consoleSocket);
+  }
+
+  function sessionOf(socket: Socket, reply: Reply): { room: Room; playerId: string } | null {
+    const { code, playerId } = dataOf(socket);
+    const room = code === undefined ? undefined : rooms.get(code);
+    if (!room || playerId === undefined) {
+      reply.error('unauthorized', "Rejoins d'abord un salon.");
+      return null;
+    }
+    return { room, playerId };
+  }
+
+  const handlers: Handlers = {
+    'net:ping': (socket, payload) => {
+      send(socket, 'net:pong', { clientTime: payload.clientTime, serverTime: Date.now() });
+    },
+
+    'room:create': (socket, _payload, reply) => {
+      if (dataOf(socket).code !== undefined) {
+        return reply.error('invalid-state', 'Cette console a déjà un salon.');
+      }
+      const ip = socket.handshake.address;
+      if (createLimiter.isBlocked(ip)) {
+        return reply.error('rate-limited', 'Trop de salons créés. Réessaie dans une minute.');
+      }
+      createLimiter.hit(ip);
+      const room = rooms.create();
+      attach(socket, room);
+      reply.ok({ code: room.code, consoleToken: room.consoleToken });
+      rooms.broadcastState(room);
+    },
+
+    'room:join': (socket, payload, reply) => {
+      if (dataOf(socket).code !== undefined) {
+        return reply.error('invalid-state', 'Tu as déjà rejoint un salon.');
+      }
+      const ip = socket.handshake.address;
+      if (joinFailures.isBlocked(ip)) {
+        return reply.error('rate-limited', 'Trop de codes faux. Réessaie dans une minute.');
+      }
+      const result = rooms.join(payload.code, payload);
+      if (!result.ok) {
+        if (result.error.code === 'room-not-found') joinFailures.hit(ip);
+        return reply.error(result.error.code, result.error.message);
+      }
+      const { room, player } = result.value;
+      attach(socket, room, player.playerId);
+      reply.ok({
+        playerId: player.playerId,
+        sessionToken: player.sessionToken,
+        isHost: room.hostPlayerId === player.playerId,
+      });
+      rooms.announceJoin(room, player);
+    },
+
+    'room:leave': (socket, _payload, reply) => {
+      const session = sessionOf(socket, reply);
+      if (!session) return;
+      detach(socket);
+      rooms.leave(session.room, session.playerId, 'left');
+      reply.ok();
+    },
+
+    'room:kick': (socket, payload, reply) => {
+      const session = sessionOf(socket, reply);
+      if (!session) return;
+      const result = rooms.kick(session.room, session.playerId, payload.playerId);
+      if (!result.ok) return reply.error(result.error.code, result.error.message);
+      const kicked = playerSockets.get(payload.playerId);
+      if (kicked) detach(kicked);
+      reply.ok();
+    },
+  };
+
+  function onDisconnect(socket: Socket): void {
+    const { code, playerId } = dataOf(socket);
+    const room = code === undefined ? undefined : rooms.get(code);
+    detach(socket);
+    if (!room) return;
+    if (playerId !== undefined) {
+      rooms.leave(room, playerId, 'left');
+    } else {
+      rooms.close(room, 'console-gone');
+      detachRoom(room);
+    }
+  }
+
+  function listen(socket: Socket, allowed: readonly ClientMessageType[]): void {
+    socket.on(MESSAGE_EVENT, (raw: unknown, ack?: unknown) => {
+      const reply = makeReply(socket, typeof ack === 'function' ? (ack as AckCallback) : undefined);
+      const parsed = parseClientMessage(raw);
+      if (!parsed.ok) return reply.error(parsed.error.code, parsed.error.message);
+
+      const { type, payload } = parsed.message;
+      if (!allowed.includes(type)) {
+        return reply.error('forbidden', `${type} n'est pas permis sur ${socket.nsp.name}.`);
+      }
+      const handler = handlers[type] as
+        ((socket: Socket, payload: unknown, reply: Reply) => void) | undefined;
+      if (!handler) {
+        return reply.error('unknown-type', `${type} n'est pas encore géré par le serveur.`);
+      }
+      handler(socket, payload, reply);
+    });
+    socket.on('disconnect', () => onDisconnect(socket));
+  }
+
+  const listenOn = (namespace: Namespace, allowed: readonly ClientMessageType[]) =>
+    namespace.on('connection', (socket) => listen(socket, allowed));
+  listenOn(consoles, consoleMessageTypes);
+  listenOn(controllers, controllerMessageTypes);
   return io;
 }

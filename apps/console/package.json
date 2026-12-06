@@ -10,7 +10,9 @@
     "typecheck": "vue-tsc -b"
   },
   "dependencies": {
+    "@capslock/protocol": "*",
     "qrcode.vue": "^3.11.1",
+    "socket.io-client": "^4.8.4",
     "vue": "^3.5.46"
   },
   "devDependencies": {
