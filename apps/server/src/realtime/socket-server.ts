@@ -12,7 +12,14 @@ import {
   type ServerPayload,
 } from '@capslock/protocol';
 import { Server, type Namespace, type Socket } from 'socket.io';
-import { ROOM_CREATE_LIMIT, ROOM_JOIN_FAILURE_LIMIT, SlidingWindowLimiter } from './rate-limit.ts';
+import {
+  DEFAULT_FLOOD_LIMITS,
+  ROOM_CREATE_LIMIT,
+  ROOM_JOIN_FAILURE_LIMIT,
+  SlidingWindowLimiter,
+  TokenBucket,
+  type FloodLimits,
+} from './rate-limit.ts';
 import {
   DEFAULT_TIMINGS,
   RoomManager,
@@ -21,6 +28,7 @@ import {
   type Room,
   type RoomTimings,
 } from './rooms.ts';
+import { checkRights, checkState, type Sender } from './validation.ts';
 
 export const MESSAGE_EVENT = 'message';
 
@@ -77,6 +85,7 @@ function makeReply(socket: Socket, ack: AckCallback | undefined): Reply {
 
 export interface RealtimeOptions {
   timings?: Partial<RoomTimings>;
+  flood?: Partial<FloodLimits>;
 }
 
 export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions = {}): Server {
@@ -103,6 +112,12 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   const rooms = new RoomManager(notify, { ...DEFAULT_TIMINGS, ...options.timings });
   const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
   const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
+  const floodLimits = { ...DEFAULT_FLOOD_LIMITS, ...options.flood };
+
+  function senderOf(socket: Socket): Sender {
+    const { code, playerId } = dataOf(socket);
+    return { room: code === undefined ? undefined : rooms.get(code), playerId };
+  }
 
   function attach(socket: Socket, room: Room, playerId?: string): void {
     void socket.join(room.code);
@@ -249,9 +264,15 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     else rooms.disconnectConsole(room);
   }
 
-  function listen(socket: Socket, allowed: readonly ClientMessageType[]): void {
+  function listen(socket: Socket, allowed: readonly ClientMessageType[], limited: boolean): void {
+    const bucket = limited ? new TokenBucket(floodLimits) : null;
     socket.on(MESSAGE_EVENT, (raw: unknown, ack?: unknown) => {
       const reply = makeReply(socket, typeof ack === 'function' ? (ack as AckCallback) : undefined);
+      const taken = bucket?.take() ?? 'ok';
+      if (taken === 'cut') return void socket.disconnect(true);
+      if (taken === 'limited') {
+        return reply.error('rate-limited', 'Trop de messages : ralentis un peu.');
+      }
       const parsed = parseClientMessage(raw);
       if (!parsed.ok) return reply.error(parsed.error.code, parsed.error.message);
 
@@ -259,6 +280,9 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       if (!allowed.includes(type)) {
         return reply.error('forbidden', `${type} n'est pas permis sur ${socket.nsp.name}.`);
       }
+      const sender = senderOf(socket);
+      const refused = checkRights(type, sender) ?? checkState(type, payload, sender);
+      if (refused) return reply.error(refused.code, refused.message);
       const handler = handlers[type] as
         ((socket: Socket, payload: unknown, reply: Reply) => void) | undefined;
       if (!handler) {
@@ -269,9 +293,13 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     socket.on('disconnect', () => onDisconnect(socket));
   }
 
-  const listenOn = (namespace: Namespace, allowed: readonly ClientMessageType[]) =>
-    namespace.on('connection', (socket) => listen(socket, allowed));
-  listenOn(consoles, consoleMessageTypes);
-  listenOn(controllers, controllerMessageTypes);
+  // Seules les manettes sont limitées : la console est de confiance (ADR-0008).
+  const listenOn = (
+    namespace: Namespace,
+    allowed: readonly ClientMessageType[],
+    limited: boolean,
+  ) => namespace.on('connection', (socket) => listen(socket, allowed, limited));
+  listenOn(consoles, consoleMessageTypes, false);
+  listenOn(controllers, controllerMessageTypes, true);
   return io;
 }
