@@ -95,6 +95,39 @@ export const responses = {
 } as const;
 
 export type ClientMessageType = keyof typeof clientMessages;
+
+// Types acceptés par namespace Socket.IO. Les droits fins (hôte, état du salon) sont vérifiés plus tard.
+export const consoleMessageTypes: readonly ClientMessageType[] = [
+  'room:create',
+  'room:resume-console',
+  'game:select',
+  'game:launch',
+  'game:set-controller',
+  'game:private',
+  'game:haptics',
+  'game:turn',
+  'game:pause',
+  'game:resume',
+  'game:end',
+  'game:achievement',
+  'game:crashed',
+  'net:ping',
+];
+
+export const controllerMessageTypes: readonly ClientMessageType[] = [
+  'room:join',
+  'room:resume',
+  'room:leave',
+  'room:kick',
+  'room:transfer-host',
+  'game:select',
+  'game:launch',
+  'game:pause',
+  'game:resume',
+  'controller:input',
+  'player:accessibility',
+  'net:ping',
+];
 export type ServerMessageType = keyof typeof serverMessages;
 export type ClientPayload<T extends ClientMessageType> = z.infer<(typeof clientMessages)[T]>;
 export type ServerPayload<T extends ServerMessageType> = z.infer<(typeof serverMessages)[T]>;
