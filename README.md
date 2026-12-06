@@ -122,3 +122,6 @@ Les [ADR 0013 et 0014](docs/adr/README.md) donnent les normes de nommage complè
 
 ## Licence
 Le code et la documentation utilisent la licence MIT. Le texte complet est dans [LICENSE](LICENSE).
+
+### Ressources tierces
+- Liste de mots interdits en français et en anglais : [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), © 2012–2020 Shutterstock, Inc., sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Le serveur la lit sans modification dans le paquet npm `naughty-words`.

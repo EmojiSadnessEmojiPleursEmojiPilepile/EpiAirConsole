@@ -43,7 +43,7 @@ describe('schémas des composants', () => {
     ['avec une option inconnue', { ...components.button, color: 'red' }],
     ['avec une zone inconnue', { ...components.button, area: 'corner' }],
     ['dpad aux axes inconnus', { ...components.dpad, axes: 'diagonal' }],
-    ['text trop long', { ...components.text, maxLength: 201 }],
+    ['text au-delà du plafond de 120', { ...components.text, maxLength: 121 }],
     ['choice à un seul choix', { ...components.choice, choices: [components.choice.choices[0]] }],
     [
       'choice aux ids en double',

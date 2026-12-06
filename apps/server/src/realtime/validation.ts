@@ -6,6 +6,7 @@ import {
   type ProtocolError,
 } from '@capslock/protocol';
 import type { Room } from './rooms.ts';
+import { filterGameText, filterNickname } from './text-filter.ts';
 
 // Sans session : création, arrivée et reprise d'un salon, mesure de latence.
 const OPEN_TYPES: ReadonlySet<ClientMessageType> = new Set([
@@ -92,4 +93,34 @@ export function checkState<T extends ClientMessageType>(
     default:
       return null;
   }
+}
+
+export type Filtered<T> = { ok: true; payload: T } | { ok: false; error: ProtocolError };
+
+// Dernière étape : le texte des joueurs est nettoyé avant d'être gardé ou transmis.
+export function filterPayload<T extends ClientMessageType>(
+  type: T,
+  payload: ClientPayload<T>,
+  sender: Sender,
+): Filtered<ClientPayload<T>> {
+  if (type === 'room:join') {
+    const join = payload as ClientPayload<'room:join'>;
+    const result = filterNickname(join.nickname);
+    if (!result.ok) return { ok: false, error: refuse('nickname-rejected', result.message) };
+    return { ok: true, payload: { ...join, nickname: result.nickname } as ClientPayload<T> };
+  }
+  if (type !== 'controller:input' || !sender.room || sender.playerId === undefined) {
+    return { ok: true, payload };
+  }
+  const input = payload as ClientPayload<'controller:input'>;
+  const kind = sender.room.layouts
+    .get(sender.playerId)
+    ?.components.find((component) => component.id === input.c)?.kind;
+  if (input.k !== 'submit' || typeof input.d !== 'string') return { ok: true, payload };
+  if (kind !== 'text' && kind !== 'drawing') return { ok: true, payload };
+  const text = filterGameText(input.d);
+  if (text === null && kind === 'text') {
+    return { ok: false, error: refuse('invalid-payload', 'Le texte est vide.') };
+  }
+  return { ok: true, payload: { ...input, d: text ?? undefined } as ClientPayload<T> };
 }
