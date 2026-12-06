@@ -64,10 +64,14 @@ export function nextMessage(socket: Socket): Promise<unknown> {
   return new Promise((resolve) => socket.once('message', resolve));
 }
 
-export function waitFor(socket: Socket, type: string): Promise<Envelope> {
+export function waitFor(
+  socket: Socket,
+  type: string,
+  matches: (payload: Envelope['payload']) => boolean = () => true,
+): Promise<Envelope> {
   return new Promise((resolve) => {
     const listener = (message: Envelope) => {
-      if (message.type !== type) return;
+      if (message.type !== type || !matches(message.payload)) return;
       socket.off('message', listener);
       resolve(message);
     };
