@@ -3,6 +3,7 @@ import {
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
   ROOM_CODE_LENGTH,
+  type Layout,
   type ProtocolError,
   type PublicPlayer,
   type ServerMessageType,
@@ -50,6 +51,10 @@ export interface Room {
   state: RoomState;
   currentGameId: string | null;
   nextJoinOrder: number;
+  // Disposition affichée sur chaque manette ; le serveur y vérifie les entrées.
+  layouts: Map<string, Layout>;
+  // Joueur dont c'est le tour quand le service de tours est actif.
+  turnPlayerId: string | null;
   timers: Map<string, ReturnType<typeof setTimeout>>;
 }
 
@@ -124,6 +129,8 @@ export class RoomManager {
       state: 'lobby',
       currentGameId: null,
       nextJoinOrder: 0,
+      layouts: new Map(),
+      turnPlayerId: null,
       timers: new Map(),
     };
     this.rooms.set(code, room);
@@ -197,6 +204,7 @@ export class RoomManager {
     const index = room.players.findIndex((player) => player.playerId === playerId);
     if (index === -1) return;
     room.players.splice(index, 1);
+    room.layouts.delete(playerId);
     this.cancel(room, graceKey(playerId));
     this.notify(room, { to: 'room' }, 'room:player-left', { playerId, reason });
     if (room.hostPlayerId === playerId) {
