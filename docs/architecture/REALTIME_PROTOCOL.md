@@ -47,7 +47,7 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `room:leave` | Manette → Serveur | `{}` | Départ volontaire |
 | `room:kick` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement |
 | `room:transfer-host` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement, salon à l'état `lobby`, joueur cible connecté |
-| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId }` | État complet, envoyé après chaque changement |
+| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId, paused }` | État complet, envoyé après chaque changement. `paused` vaut `true` pendant une pause. |
 | `room:player-joined` | Serveur → tous | `{ player }` | — |
 | `room:player-disconnected` | Serveur → tous | `{ playerId }` | Début du délai de grâce |
 | `room:player-resumed` | Serveur → tous | `{ playerId }` | — |
@@ -70,7 +70,7 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `game:haptics` | Console → Serveur | `{ playerId, pattern }` | Vibration |
 | `controller:haptics` | Serveur → une manette | `{ pattern }` | Ignoré si l'option « sans vibration » est active |
 | `game:turn` | Console → Serveur | `{ playerId }` | Service de tours : seul ce joueur peut agir |
-| `game:pause` / `game:resume` | Manette (hôte) ou console → Serveur | `{}` | — |
+| `game:pause` / `game:resume` | Manette (hôte) ou console → Serveur | `{}` | Le serveur met `paused` à jour dans `room:state` |
 | `game:end` | Console → Serveur | `{ results: [{ playerId, score, rank }] }` | Enregistre les scores des comptes |
 | `game:achievement` | Console → Serveur | `{ playerId, achievementId }` | Comptes seulement |
 | `game:crashed` | Console → Serveur | `{ reason }` | Retour à l'écran d'attente |
