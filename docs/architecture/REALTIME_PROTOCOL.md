@@ -10,6 +10,8 @@ Retour à l'[architecture](ARCHITECTURE.md)
 ## 1. Objet
 Le sujet demande (section 03-C, rubrique « Temps réel ») : protocole de messages, synchronisation, gestion de la latence, reconnexion, changement d'hôte.
 
+Ce document couvre les échanges entre le serveur, la console et les manettes. Les échanges entre le jeu (iframe) et la console sont dans [Manettes et SDK](CONTROLLERS_AND_SDK.md#7-protocole-jeu--console).
+
 ## 2. Connexions
 | Client | Namespace Socket.IO | Authentification |
 |---|---|---|
@@ -38,12 +40,13 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 ### 4.1 Salon
 | Type | Sens | Payload (résumé) | Remarques |
 |---|---|---|---|
-| `room:create` | Console → Serveur | `{ locale }` | Réponse : `{ code, consoleToken }` |
+| `room:create` | Console → Serveur | `{ locale }` | Envoyé à l'ouverture de la console. Réponse : `{ code, consoleToken }` |
 | `room:resume-console` | Console → Serveur | `{ code, consoleToken }` | Rechargement de la console |
-| `room:join` | Manette → Serveur | `{ code, nickname, avatar }` | Réponse : `{ playerId, sessionToken, isHost }` |
+| `room:join` | Manette → Serveur | `{ code, nickname, avatar, simulated }` | Réponse : `{ playerId, sessionToken, isHost }`. `simulated` vaut `true` pour une manette du simulateur. |
 | `room:resume` | Manette → Serveur | `{ code, sessionToken }` | Reconnexion pendant le délai de grâce |
 | `room:leave` | Manette → Serveur | `{}` | Départ volontaire |
 | `room:kick` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement |
+| `room:transfer-host` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement, salon à l'état `lobby`, joueur cible connecté |
 | `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId }` | État complet, envoyé après chaque changement |
 | `room:player-joined` | Serveur → tous | `{ player }` | — |
 | `room:player-disconnected` | Serveur → tous | `{ playerId }` | Début du délai de grâce |
@@ -55,15 +58,15 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 ### 4.2 Partie
 | Type | Sens | Payload (résumé) | Remarques |
 |---|---|---|---|
-| `game:select` | Manette (hôte) → Serveur | `{ gameId }` | Hôte seulement |
-| `game:launch` | Manette (hôte) → Serveur | `{}` | Hôte seulement |
+| `game:select` | Manette (hôte) ou console → Serveur | `{ gameId }` | Hôte ou console seulement (section 9.3) |
+| `game:launch` | Manette (hôte) ou console → Serveur | `{}` | Hôte ou console seulement (section 9.3) |
 | `game:started` | Serveur → tous | `{ gameId, matchId }` | La console charge l'iframe |
 | `game:set-controller` | Console → Serveur | `{ target, layout }` | `target` : `all` ou une liste de `playerId` |
 | `controller:layout` | Serveur → manette | `{ layout }` | Nouvelle disposition |
 | `controller:input` | Manette → Serveur | `{ c, k, d }` | Format court : composant, type d'événement, données |
 | `game:input` | Serveur → console | `{ playerId, c, k, d, t }` | `t` : horodatage serveur (latence) |
-| `game:private` | Console → Serveur | `{ playerId, data }` | Message privé |
-| `controller:private` | Serveur → une manette | `{ data }` | Seul le destinataire le reçoit |
+| `game:private` | Console → Serveur | `{ playerId, component, value }` | Met à jour un composant d'affichage d'un joueur ([ADR-0018](../adr/ADR-0018-declarative-controllers.md)) |
+| `controller:private` | Serveur → une manette | `{ component, value }` | Seul le destinataire le reçoit |
 | `game:haptics` | Console → Serveur | `{ playerId, pattern }` | Vibration |
 | `controller:haptics` | Serveur → une manette | `{ pattern }` | Ignoré si l'option « sans vibration » est active |
 | `game:turn` | Console → Serveur | `{ playerId }` | Service de tours : seul ce joueur peut agir |
@@ -91,7 +94,7 @@ Chaque message entrant passe ces étapes, dans l'ordre (voir [ADR-0008](../adr/A
 2. Enveloppe et version.
 3. Schéma Zod du `type`.
 4. Droits : session valide, joueur non exclu, rôle hôte si nécessaire, rôle console si nécessaire.
-5. Cohérence avec l'état : salon dans le bon état ; composant présent dans la disposition actuelle du joueur ; c'est son tour si le service de tours est actif.
+5. Cohérence avec l'état : salon dans le bon état ; composant présent dans la disposition actuelle du joueur ; c'est son tour si le service de tours est actif ; pour `game:set-controller`, chaque type de composant est déclaré dans `controllerComponents` du manifeste.
 6. Filtrage des textes (pseudos, saisies de texte).
 
 Un message refusé reçoit `error` et n'est jamais transmis.
@@ -136,13 +139,26 @@ stateDiagram-v2
 - Délai de grâce **proposé** : 120 s.
 
 ## 9. Changement d'hôte
-1. L'hôte quitte, est exclu, ou dépasse le délai de grâce.
+La console crée le salon à son ouverture. Le premier joueur qui rejoint le salon (QR code ou code) devient l'hôte.
+
+### 9.1 Transfert par l'hôte
+1. Dans le salon, l'hôte choisit un autre joueur connecté.
+2. La manette envoie `room:transfer-host`.
+3. Le serveur envoie `room:host-changed` à tous.
+
+Le transfert est possible seulement à l'état `lobby`, pas pendant une partie.
+
+### 9.2 Changement automatique
+1. L'hôte quitte, est exclu, ou reste déconnecté plus longtemps que le délai d'hôte (**proposé** : 10 s).
 2. Le serveur choisit le joueur connecté avec le plus petit `joinOrder`.
 3. Le serveur envoie `room:host-changed` à tous.
 4. Le nouvel hôte voit les commandes d'hôte sur sa manette.
 5. Si aucun joueur n'est connecté, le salon attend ; il se ferme après le délai d'inactivité.
 
-Le rôle d'hôte change seulement quand l'hôte **quitte**, est exclu ou dépasse le délai de grâce, pas à chaque micro-coupure. Sinon une veille de 3 s ferait perdre le rôle.
+Le délai d'hôte évite qu'une veille de 3 s fasse perdre le rôle. Il est plus court que le délai de grâce : le salon n'attend pas 2 minutes un hôte absent. Un ancien hôte qui revient pendant le délai de grâce garde sa place, mais pas le rôle d'hôte.
+
+### 9.3 Actions de gestion de la console
+Chaque action de gestion de la console est possible à deux endroits : sur l'écran de la console et sur la manette de l'hôte. Exemples : choix du jeu, lancement, pause, mode développeur, chargement d'un jeu local, import d'un jeu extérieur.
 
 ## 10. Synchronisation
 - Le serveur est la source de vérité pour l'état du **salon** (`room:state`).
