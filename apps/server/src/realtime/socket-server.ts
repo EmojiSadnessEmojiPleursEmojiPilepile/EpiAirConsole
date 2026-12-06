@@ -28,7 +28,7 @@ import {
   type Room,
   type RoomTimings,
 } from './rooms.ts';
-import { checkRights, checkState, type Sender } from './validation.ts';
+import { checkRights, checkState, filterPayload, type Sender } from './validation.ts';
 
 export const MESSAGE_EVENT = 'message';
 
@@ -283,12 +283,14 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       const sender = senderOf(socket);
       const refused = checkRights(type, sender) ?? checkState(type, payload, sender);
       if (refused) return reply.error(refused.code, refused.message);
+      const filtered = filterPayload(type, payload, sender);
+      if (!filtered.ok) return reply.error(filtered.error.code, filtered.error.message);
       const handler = handlers[type] as
         ((socket: Socket, payload: unknown, reply: Reply) => void) | undefined;
       if (!handler) {
         return reply.error('unknown-type', `${type} n'est pas encore géré par le serveur.`);
       }
-      handler(socket, payload, reply);
+      handler(socket, filtered.payload, reply);
     });
     socket.on('disconnect', () => onDisconnect(socket));
   }
