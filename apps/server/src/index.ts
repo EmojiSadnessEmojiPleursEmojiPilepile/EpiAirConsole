@@ -4,6 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import { attachRealtime } from './realtime/socket-server.ts';
 
 // ---------- Types (protocole partagé avec le front) ----------
 interface ChatMessage {
@@ -69,7 +70,13 @@ const httpServer = createServer(async (req, res) => {
 });
 
 // ---------- WebSocket ----------
-const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+// noServer : avec `server`, ws refuserait toutes les connexions hors de /ws, dont celles de Socket.IO.
+const wss = new WebSocketServer({ noServer: true });
+httpServer.on('upgrade', (req, socket, head) => {
+  if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return;
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
+attachRealtime(httpServer);
 const alive = new WeakSet<WebSocket>();
 
 function send(ws: WebSocket, msg: ServerMsg): void {
