@@ -3,11 +3,18 @@ import {
   ackSchema,
   parseServerMessage,
   responses,
+  type AccessibilityOptions,
+  type Ack,
+  type ClientMessageType,
+  type GameState,
   type PublicPlayer,
+  type ServerMessage,
 } from '@capslock/protocol';
 import { io } from 'socket.io-client';
 import { onMounted, onUnmounted, ref } from 'vue';
+import { buildGameState, toAck } from '../game/game-state';
 
+const SERVER_TIMEOUT_MS = 5000;
 const createAckSchema = ackSchema(responses['room:create']);
 const resumeAckSchema = ackSchema(responses['room:resume-console']);
 export const CONSOLE_STORAGE_KEY = 'capslock-console';
@@ -31,11 +38,39 @@ export function useConsoleRoom() {
   const players = ref<PublicPlayer[]>([]);
   const hostPlayerId = ref<string | null>(null);
   const error = ref('');
+  const currentGame = ref<{ gameId: string; matchId: string } | null>(null);
+  const accessibility = new Map<string, AccessibilityOptions>();
+  const listeners = new Set<(message: ServerMessage) => void>();
+  const locale = navigator.language.startsWith('en') ? 'en' : 'fr';
 
   const socket = io('/console', { autoConnect: false });
 
+  async function send(type: ClientMessageType, payload: unknown): Promise<Ack<unknown>> {
+    try {
+      const raw: unknown = await socket
+        .timeout(SERVER_TIMEOUT_MS)
+        .emitWithAck('message', { v: PROTOCOL_VERSION, type, payload });
+      return toAck(raw);
+    } catch {
+      return { ok: false, error: { code: 'timeout', message: "Le serveur n'a pas répondu." } };
+    }
+  }
+
+  function onServerMessage(listener: (message: ServerMessage) => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  function gameState(): GameState {
+    return buildGameState({
+      players: players.value,
+      hostPlayerId: hostPlayerId.value,
+      locale,
+      accessibility: Object.fromEntries(accessibility),
+    });
+  }
+
   async function createRoom(): Promise<void> {
-    const locale = navigator.language.startsWith('en') ? 'en' : 'fr';
     const ack = createAckSchema.safeParse(
       await socket.emitWithAck('message', {
         v: PROTOCOL_VERSION,
@@ -85,17 +120,25 @@ export function useConsoleRoom() {
     if (message.type === 'room:state') {
       players.value = message.payload.players;
       hostPlayerId.value = message.payload.hostPlayerId;
+      if (message.payload.state !== 'in-game') currentGame.value = null;
+    } else if (message.type === 'game:started') {
+      currentGame.value = message.payload;
+    } else if (message.type === 'room:accessibility') {
+      accessibility.set(message.payload.playerId, message.payload.options);
     } else if (message.type === 'room:closed') {
       code.value = null;
       players.value = [];
       hostPlayerId.value = null;
+      currentGame.value = null;
+      accessibility.clear();
       sessionStorage.removeItem(CONSOLE_STORAGE_KEY);
       if (socket.connected) void createRoom();
     }
+    for (const listener of listeners) listener(message);
   });
 
   onMounted(() => socket.connect());
   onUnmounted(() => socket.disconnect());
 
-  return { code, players, hostPlayerId, error };
+  return { code, players, hostPlayerId, error, currentGame, send, onServerMessage, gameState };
 }
