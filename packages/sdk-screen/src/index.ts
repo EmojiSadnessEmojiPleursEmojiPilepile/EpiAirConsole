@@ -6,7 +6,18 @@ import { Sdk } from './sdk.ts';
 
 export { REQUEST_TIMEOUT_MS } from './channel.ts';
 export { SdkError } from './errors.ts';
-export type { Sdk } from './sdk.ts';
+export type {
+  JoinAnswer,
+  LeaveReason,
+  MatchResult,
+  PlayerInput,
+  PrivateUpdate,
+  RefusedEvent,
+  ResumeAnswer,
+  Sdk,
+  SdkEventName,
+  SdkEvents,
+} from './sdk.ts';
 
 export const PROTOCOL_VERSION = 1;
 export const SDK_VERSION = '0.1.0';
