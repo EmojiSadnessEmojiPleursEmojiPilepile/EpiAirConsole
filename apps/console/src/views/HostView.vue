@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import QrcodeVue from 'qrcode.vue';
+import GameFrame from '../components/GameFrame.vue';
 import MessageList from '../components/MessageList.vue';
 import { useConsoleRoom } from '../composables/useConsoleRoom';
 import { useLobby } from '../composables/useLobby';
 
 const { messages, connected } = useLobby('host');
-const { code, players, hostPlayerId, error } = useConsoleRoom();
+const { code, players, hostPlayerId, error, currentGame, send, onServerMessage, gameState } =
+  useConsoleRoom();
+
+// Le journal du mode développeur (#73) remplacera la console du navigateur.
+function logGame(entry: { level: string; message: string }): void {
+  console.info(`[jeu] ${entry.level} : ${entry.message}`);
+}
 
 // Deux groupes de 4 chiffres : plus facile à lire et à dicter.
 const displayCode = computed(() =>
@@ -61,6 +68,16 @@ const joinUrl = computed(() => {
       <h2>Messages</h2>
       <MessageList :messages="messages" big />
     </section>
+
+    <GameFrame
+      v-if="currentGame"
+      :key="currentGame.matchId"
+      :game-id="currentGame.gameId"
+      :send="send"
+      :state="gameState"
+      :subscribe="onServerMessage"
+      @log="logGame"
+    />
   </main>
 </template>
 
