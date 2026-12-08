@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "protocol": 1,
   "description": {
-    "fr": "Jeu minimal des tests de bout en bout : un bouton par joueur.",
-    "en": "Minimal end-to-end test game: one button per player."
+    "fr": "Jeu minimal des tests de bout en bout : un bouton par joueur, un bouton pour terminer.",
+    "en": "Minimal end-to-end test game: one button per player, one button to end."
   },
   "players": { "min": 1, "max": 8 },
   "durationMinutes": { "min": 1, "max": 5 },
