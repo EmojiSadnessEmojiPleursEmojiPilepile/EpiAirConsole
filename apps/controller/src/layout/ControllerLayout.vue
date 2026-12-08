@@ -10,6 +10,7 @@ import JoystickControl from '../controls/JoystickControl.vue';
 import LabelControl from '../controls/LabelControl.vue';
 import StatusControl from '../controls/StatusControl.vue';
 import TextControl from '../controls/TextControl.vue';
+import TiltControl from '../controls/TiltControl.vue';
 import TouchpadControl from '../controls/TouchpadControl.vue';
 import { t } from '../i18n/fr';
 import { placeComponents } from './placement';
@@ -25,6 +26,7 @@ const CONTROLS: Partial<Record<Component['kind'], object>> = {
   joystick: JoystickControl,
   touchpad: TouchpadControl,
   drawing: DrawingControl,
+  tilt: TiltControl,
   choice: ChoiceControl,
   text: TextControl,
   label: LabelControl,

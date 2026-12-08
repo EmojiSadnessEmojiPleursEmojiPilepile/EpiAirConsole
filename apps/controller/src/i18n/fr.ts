@@ -30,6 +30,10 @@ export const fr = {
   },
   layout: {
     title: 'Manette',
+    rotate: {
+      portrait: 'Tourne ton téléphone en mode portrait.',
+      landscape: 'Tourne ton téléphone en mode paysage.',
+    },
   },
   controls: {
     directions: { up: 'Haut', down: 'Bas', left: 'Gauche', right: 'Droite' },
@@ -48,6 +52,18 @@ export const fr = {
     drawingDescription: 'Description du dessin (facultative)',
     drawingSubmit: 'Valider le dessin',
     drawingClear: 'Effacer',
+    tilt: {
+      allowText: 'Ce jeu se joue en penchant le téléphone.',
+      allow: 'Autoriser les mouvements',
+      unavailable: 'Capteur de mouvement indisponible. Utilise les boutons.',
+      recenter: 'Recentrer',
+      directions: {
+        up: 'Pencher en avant',
+        down: 'Pencher en arrière',
+        left: 'Pencher à gauche',
+        right: 'Pencher à droite',
+      },
+    },
     unavailable: (kind: string) => `Composant « ${kind} » bientôt disponible.`,
   },
   accessibility: {

@@ -55,6 +55,8 @@ export interface SessionOptions {
   // Stockage durable des préférences (localStorage) : elles restent d'un salon à l'autre.
   preferences: KeyValueStorage;
   initialCode?: string;
+  // Motif de vibration envoyé par le jeu (déjà filtré par le serveur si « sans vibration »).
+  onHaptics?: (pattern: number[]) => void;
 }
 
 function later<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> {
@@ -70,6 +72,7 @@ export function createControllerSession({
   storage,
   preferences,
   initialCode = '',
+  onHaptics,
 }: SessionOptions) {
   const phase = ref<SessionPhase>('join');
   const connected = ref(socket.connected);
@@ -234,6 +237,9 @@ export function createControllerSession({
           ...privateValues.value,
           [message.payload.component]: message.payload.value,
         };
+        break;
+      case 'controller:haptics':
+        onHaptics?.(message.payload.pattern);
         break;
       case 'room:host-changed':
         hostPlayerId.value = message.payload.hostPlayerId;

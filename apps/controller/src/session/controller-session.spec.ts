@@ -37,8 +37,10 @@ let socket: FakeSocket;
 let storage: MemoryStorage;
 let preferences: MemoryStorage;
 
+const onHaptics = vi.fn();
+
 function setup(initialCode = '') {
-  return createControllerSession({ socket, storage, preferences, initialCode });
+  return createControllerSession({ socket, storage, preferences, initialCode, onHaptics });
 }
 
 beforeEach(() => {
@@ -270,6 +272,12 @@ describe('messages du serveur', () => {
     socket.receive('room:state', roomState('results'));
     expect(session.layout.value).toBeNull();
     expect(session.roomState.value).toBe('results');
+  });
+
+  it('transmet le motif de vibration reçu', async () => {
+    await joinedSession();
+    socket.receive('controller:haptics', { pattern: [100, 50, 100] });
+    expect(onHaptics).toHaveBeenCalledWith([100, 50, 100]);
   });
 
   it("suit le changement d'hôte", async () => {
