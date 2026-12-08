@@ -7,6 +7,7 @@ import GameFrame from '../components/GameFrame.vue';
 import LatencyPanel from '../components/LatencyPanel.vue';
 import MessageList from '../components/MessageList.vue';
 import MessageLog from '../components/MessageLog.vue';
+import QuitMatch from '../components/QuitMatch.vue';
 import { useConsoleRoom } from '../composables/useConsoleRoom';
 import { useLatency } from '../devtools/latency';
 import { useMessageLog, type LogLayer, type Traffic } from '../devtools/message-log';
@@ -19,6 +20,7 @@ const {
   players,
   hostPlayerId,
   devMode,
+  roomState,
   rtt,
   error,
   currentGame,
@@ -112,6 +114,7 @@ const joinUrl = computed(() =>
           <span v-if="p.simulated" class="badge">Simulée</span>
         </span>
       </div>
+      <QuitMatch :state="roomState" :send="send" />
 
       <h2>Réglages</h2>
       <label class="setting" for="dev-mode-setting">
