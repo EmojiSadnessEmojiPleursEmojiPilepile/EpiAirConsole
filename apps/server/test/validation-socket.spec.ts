@@ -26,6 +26,14 @@ describe('règle 6 : débit des manettes', () => {
     expect(codes).toContain('rate-limited');
   });
 
+  it('limite aussi le débit d’une manette simulée', async () => {
+    const { code } = await openRoom(server.port);
+    const player = await joinRoom(server.port, code, 'Robot', true);
+    const acks = await Promise.all(Array.from({ length: 20 }, () => input(player.socket)));
+    const codes = acks.map((ack) => (ack as { error: { code: string } }).error.code);
+    expect(codes).toContain('rate-limited');
+  });
+
   it('coupe la socket d’une manette qui dépasse trop longtemps', async () => {
     const { code } = await openRoom(server.port);
     const player = await joinRoom(server.port, code, 'Zoé');

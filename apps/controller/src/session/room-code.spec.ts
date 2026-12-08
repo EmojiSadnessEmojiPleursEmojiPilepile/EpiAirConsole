@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRoomCode, normalizeRoomCode, roomFromUrl } from './room-code';
+import { isRoomCode, normalizeRoomCode, roomFromUrl, simFromUrl } from './room-code';
 
 describe('code du salon', () => {
   it('retire les espaces et les autres caractères', () => {
@@ -15,5 +15,15 @@ describe('code du salon', () => {
   it('lit le paramètre room de l’adresse', () => {
     expect(roomFromUrl('?room=12345678')).toBe('12345678');
     expect(roomFromUrl('')).toBe('');
+  });
+});
+
+describe('emplacement du simulateur', () => {
+  it('lit le numéro de la manette simulée dans l’adresse', () => {
+    expect(simFromUrl('?room=12345678&sim=3')).toBe(3);
+    expect(simFromUrl('?room=12345678')).toBeNull();
+    expect(simFromUrl('?sim=0')).toBeNull();
+    expect(simFromUrl('?sim=abc')).toBeNull();
+    expect(simFromUrl('?sim=123')).toBeNull();
   });
 });
