@@ -24,6 +24,7 @@ const MANAGEMENT_TYPES: ReadonlySet<ClientMessageType> = new Set([
   'game:launch',
   'game:pause',
   'game:resume',
+  'game:quit',
 ]);
 
 // room === undefined : la socket n'a pas de salon. playerId === undefined : c'est la console.

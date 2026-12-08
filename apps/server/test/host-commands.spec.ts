@@ -69,6 +69,28 @@ describe.each([
     await resumed;
   });
 
+  it('arrête la partie et revient au lobby, le jeu reste choisi', async () => {
+    await request(sender(), 'game:select', { gameId: 'demo-game' });
+    await request(sender(), 'game:launch');
+    const state = waitFor(guest.socket, 'room:state', (p) => p.state === 'lobby');
+    expect(await request(sender(), 'game:quit')).toEqual(ok);
+    expect((await state).payload).toMatchObject({ currentGameId: 'demo-game', paused: false });
+  });
+
+  it('revient au lobby après les résultats', async () => {
+    await finishMatch();
+    const state = waitFor(guest.socket, 'room:state', (p) => p.state === 'lobby');
+    expect(await request(sender(), 'game:quit')).toEqual(ok);
+    await state;
+  });
+
+  it('refuse de quitter quand le salon est déjà au lobby', async () => {
+    expect(await request(sender(), 'game:quit')).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-state' },
+    });
+  });
+
   it('rejoue le même jeu après les résultats', async () => {
     await finishMatch();
     const started = waitFor(guest.socket, 'game:started');

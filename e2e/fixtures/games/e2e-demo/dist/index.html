@@ -8,11 +8,14 @@
     <h1>Jeu de test</h1>
     <p id="status">Démarrage…</p>
     <ul id="inputs"></ul>
-    <!-- Jeu minimal : un bouton par manette, chaque appui est écrit dans la liste. -->
+    <button id="end" type="button">Terminer la partie</button>
+    <!-- Jeu minimal : un bouton par manette, chaque appui est écrit dans la liste.
+         « Terminer la partie » envoie les scores (nombre d'appuis) et ouvre l'écran des résultats. -->
     <script type="module">
       import { connect } from '/sdk/v1/sdk-screen.js';
 
       const sdk = await connect();
+      const presses = new Map();
       sdk.match.ready();
       await sdk.controllers.set({
         id: 'main',
@@ -24,10 +27,18 @@
       document.getElementById('status').textContent = `Prêt : ${sdk.players.list().length} joueurs`;
       sdk.on('input', (playerId, input) => {
         if (input.k !== 'down') return;
+        presses.set(playerId, (presses.get(playerId) ?? 0) + 1);
         const player = sdk.players.list().find((item) => item.playerId === playerId);
         const item = document.createElement('li');
         item.textContent = `${player?.nickname ?? playerId} appuie`;
         document.getElementById('inputs').append(item);
+      });
+      document.getElementById('end').addEventListener('click', () => {
+        const scores = sdk.players
+          .list()
+          .map(({ playerId }) => ({ playerId, score: presses.get(playerId) ?? 0 }))
+          .sort((a, b) => b.score - a.score);
+        void sdk.match.end(scores.map((entry, index) => ({ ...entry, rank: index + 1 })));
       });
     </script>
   </body>

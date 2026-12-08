@@ -57,6 +57,7 @@ export type HostCommand =
   | 'game:launch'
   | 'game:pause'
   | 'game:resume'
+  | 'game:quit'
   | 'room:dev-mode'
   | 'room:kick'
   | 'room:transfer-host';

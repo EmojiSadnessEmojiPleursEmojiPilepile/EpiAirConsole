@@ -72,6 +72,7 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `controller:haptics` | Serveur → une manette | `{ pattern }` | Ignoré si l'option « sans vibration » est active |
 | `game:turn` | Console → Serveur | `{ playerId }` | Service de tours : seul ce joueur peut agir |
 | `game:pause` / `game:resume` | Manette (hôte) ou console → Serveur | `{}` | Le serveur met `paused` à jour dans `room:state` |
+| `game:quit` | Manette (hôte) ou console → Serveur | `{}` | Arrête la partie ou quitte les résultats. Retour à l'état `lobby` ; le jeu choisi reste choisi |
 | `game:end` | Console → Serveur | `{ results: [{ playerId, score, rank }] }` | Enregistre les scores des comptes |
 | `game:achievement` | Console → Serveur | `{ playerId, achievementId }` | Comptes seulement |
 | `game:crashed` | Console → Serveur | `{ reason }` | Retour à l'écran d'attente |
@@ -170,6 +171,7 @@ Sur la manette, ces actions sont dans le menu d'hôte. Seul l'hôte voit ce menu
 | Choisir le jeu, changer de jeu | `game:select` | `lobby` ou `results` |
 | Lancer la partie, rejouer | `game:launch` | `lobby` ou `results`, jeu choisi |
 | Mettre en pause, reprendre | `game:pause`, `game:resume` | `in-game` |
+| Quitter la partie (avec confirmation), retour au lobby | `game:quit` | `in-game` ou `results` |
 | Activer le mode développeur | `room:dev-mode` | Tous |
 | Donner le rôle d'hôte, exclure (manette seulement) | `room:transfer-host`, `room:kick` | `lobby` (transfert) ; tous (exclusion) |
 
