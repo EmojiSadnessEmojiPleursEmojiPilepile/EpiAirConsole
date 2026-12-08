@@ -5,6 +5,7 @@ import GameFrame from '../components/GameFrame.vue';
 import MessageList from '../components/MessageList.vue';
 import { useConsoleRoom } from '../composables/useConsoleRoom';
 import { useLobby } from '../composables/useLobby';
+import { controllerJoinUrl } from '../join-url';
 
 const { messages, connected } = useLobby('host');
 const { code, players, hostPlayerId, error, currentGame, send, onServerMessage, gameState } =
@@ -26,24 +27,14 @@ const displayCode = computed(() =>
   code.value ? code.value.replace(/^(\d{4})(\d{4})$/, '$1 $2') : '',
 );
 
-const configuredHost = import.meta.env.VITE_HOST_IP;
-const configuredServerHost = import.meta.env.VITE_SERVER_URL
-  ? new URL(import.meta.env.VITE_SERVER_URL).hostname
-  : undefined;
-const isLocalHost = (host: string): boolean => ['localhost', '127.0.0.1', '[::1]'].includes(host);
-
-const joinUrl = computed(() => {
-  const { protocol, hostname, port } = window.location;
-  const host =
-    configuredHost ??
-    (!isLocalHost(hostname)
-      ? hostname
-      : configuredServerHost && !isLocalHost(configuredServerHost)
-        ? configuredServerHost
-        : hostname);
-  const room = code.value ? `&code=${code.value}` : '';
-  return `${protocol}//${host}${port ? ':' + port : ''}/?mode=join${room}`;
-});
+const joinUrl = computed(() =>
+  controllerJoinUrl({
+    location: window.location,
+    code: code.value,
+    configuredHost: import.meta.env.VITE_HOST_IP,
+    serverUrl: import.meta.env.VITE_SERVER_URL,
+  }),
+);
 </script>
 
 <template>
