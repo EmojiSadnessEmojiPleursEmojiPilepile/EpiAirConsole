@@ -42,7 +42,10 @@ function server(type: ServerMessage['type'], payload: unknown): ServerMessage {
 
 type Setup = {
   bridge: GameBridge;
-  hooks: GameBridgeHooks & { send: ReturnType<typeof vi.fn> };
+  hooks: GameBridgeHooks & {
+    send: ReturnType<typeof vi.fn>;
+    onTraffic: ReturnType<typeof vi.fn>;
+  };
   game: { postMessage: ReturnType<typeof vi.fn> };
   host: EventTarget;
   received: unknown[];
@@ -67,6 +70,7 @@ function setup(answer: Ack<unknown> = { ok: true, data: {} }): Omit<Setup, 'port
     onReady: vi.fn(),
     onLog: vi.fn(),
     onFailure: vi.fn(),
+    onTraffic: vi.fn(),
   };
   const bridge = new GameBridge({ contentWindow: game as unknown as Window }, host, hooks);
   bridge.start();
@@ -418,5 +422,71 @@ describe('messages du serveur', () => {
     await expect(pending).resolves.toMatchObject({ ok: false, error: { code: 'invalid-state' } });
     expect(bridge.connected).toBe(false);
     await expect(bridge.request('player:join', { player })).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe('journal du port jeu ↔ console', () => {
+  const traffic = (hooks: Setup['hooks']) => hooks.onTraffic.mock.calls.map(([item]) => item);
+
+  it('note la poignée de main', async () => {
+    const { hooks } = await connected();
+    expect(traffic(hooks)).toEqual([
+      { direction: 'in', type: 'sdk:hello', payload: hello.payload, reply: false },
+      { direction: 'out', type: 'sdk:welcome', payload: { protocol: 1, state }, reply: false },
+    ]);
+  });
+
+  it('note une requête du jeu et sa réponse', async () => {
+    const { port, next, hooks } = await connected();
+    hooks.onTraffic.mockClear();
+    const payload = { target: 'all', layout };
+    port.postMessage({ id: 0, type: 'controller:set', payload });
+    await next();
+    expect(traffic(hooks)).toEqual([
+      { direction: 'in', type: 'controller:set', payload, reply: false },
+      { direction: 'out', type: 'controller:set', payload: { ok: true, data: {} }, reply: true },
+    ]);
+  });
+
+  it('note un message du serveur transmis au jeu', async () => {
+    const { bridge, next, hooks } = await connected();
+    const input = { playerId: 'p1', c: 'jump', k: 'down', t: 1 };
+    void bridge.fromServer(server('game:input', input));
+    await next();
+    expect(traffic(hooks).at(-1)).toEqual({
+      direction: 'out',
+      type: 'player:input',
+      payload: input,
+      reply: false,
+    });
+  });
+
+  it('note une requête de la console avec le type de sa réponse', async () => {
+    const { bridge, port, next, hooks } = await connected();
+    const pending = bridge.request('player:join', { player });
+    await next();
+    port.postMessage({ re: 0, ok: true, data: { accept: true } });
+    await pending;
+    expect(traffic(hooks).slice(-2)).toEqual([
+      { direction: 'out', type: 'player:join', payload: { player }, reply: false },
+      {
+        direction: 'in',
+        type: 'player:join',
+        payload: { ok: true, data: { accept: true } },
+        reply: true,
+      },
+    ]);
+  });
+
+  it('note un message invalide du jeu', async () => {
+    const { port, next, hooks } = await connected();
+    port.postMessage(42);
+    await next();
+    expect(traffic(hooks)).toContainEqual({
+      direction: 'in',
+      type: 'invalide',
+      payload: 42,
+      reply: false,
+    });
   });
 });
