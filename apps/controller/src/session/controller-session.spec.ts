@@ -1,4 +1,4 @@
-import { DEFAULT_ACCESSIBILITY_OPTIONS } from '@capslock/protocol';
+import { DEFAULT_ACCESSIBILITY_OPTIONS, NET_PING_INTERVAL_MS } from '@capslock/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../i18n/fr';
 import {
@@ -524,5 +524,47 @@ describe("options d'accessibilité", () => {
     session.start();
     await vi.waitFor(() => expect(session.phase.value).toBe('joined'));
     expect(socket.sent[1]).toEqual({ v: 1, type: 'player:accessibility', payload: { options } });
+  });
+});
+
+describe('mesure de la latence', () => {
+  const pings = () => socket.sent.filter(({ type }) => type === 'net:ping');
+
+  it('envoie net:ping toutes les 2 s et renvoie le dernier aller-retour', async () => {
+    vi.useFakeTimers({ now: 10_000 });
+    const session = setup();
+    session.start();
+    await vi.advanceTimersByTimeAsync(NET_PING_INTERVAL_MS);
+    expect(pings()).toEqual([{ v: 1, type: 'net:ping', payload: { clientTime: 12_000 } }]);
+
+    await vi.advanceTimersByTimeAsync(30);
+    socket.receive('net:pong', { clientTime: 12_000, serverTime: 12_010 });
+    await vi.advanceTimersByTimeAsync(NET_PING_INTERVAL_MS - 30);
+    expect(pings()[1]).toEqual({
+      v: 1,
+      type: 'net:ping',
+      payload: { clientTime: 14_000, rtt: 30 },
+    });
+  });
+
+  it('arrête les pings quand la socket est coupée', async () => {
+    vi.useFakeTimers();
+    const session = setup();
+    session.start();
+    socket.drop('transport close');
+    await vi.advanceTimersByTimeAsync(NET_PING_INTERVAL_MS * 2);
+    expect(pings()).toEqual([]);
+  });
+
+  it('signale chaque entrée envoyée avec l’heure de l’appui', async () => {
+    vi.useFakeTimers({ now: 5000 });
+    const onInputSent = vi.fn();
+    socket.answer = () => joined;
+    const session = createControllerSession({ socket, storage, preferences, onInputSent });
+    await session.join(CODE, 'Zoé');
+    socket.receive('room:state', roomState('in-game'));
+    socket.receive('controller:layout', { layout });
+    session.sendInput('jump', 'down');
+    expect(onInputSent).toHaveBeenCalledWith({ playerId: 'p1', c: 'jump', k: 'down', time: 5000 });
   });
 });

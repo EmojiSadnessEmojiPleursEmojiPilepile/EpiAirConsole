@@ -221,3 +221,45 @@ describe('tours, pause et fin', () => {
     expect((await pong).payload).toMatchObject({ clientTime: 1 });
   });
 });
+
+describe('mesure de la latence', () => {
+  // net:ping n'a pas d'accusé : le net:pong confirme son traitement.
+  async function ping(rtt?: number): Promise<void> {
+    const pong = waitFor(guest.socket, 'net:pong');
+    const payload = rtt === undefined ? { clientTime: 1 } : { clientTime: 1, rtt };
+    guest.socket.emit('message', { v: 1, type: 'net:ping', payload });
+    await pong;
+  }
+
+  it('ne transmet pas l’aller-retour d’une manette hors du mode développeur', async () => {
+    const seen = record(consoleSocket);
+    await ping(12);
+    await settle();
+    expect(seen.map((m) => m.type)).not.toContain('net:latency');
+  });
+
+  it('transmet à la console l’aller-retour et le temps de traitement en mode développeur', async () => {
+    await request(consoleSocket, 'room:dev-mode', { enabled: true });
+    let latency = waitFor(consoleSocket, 'net:latency');
+    await ping(12);
+    expect((await latency).payload).toEqual({ playerId: guest.playerId, rtt: 12, serverMs: 0 });
+
+    await launch();
+    await showLayout();
+    await request(guest.socket, 'controller:input', { c: 'jump', k: 'down' });
+    latency = waitFor(consoleSocket, 'net:latency');
+    await ping(8);
+    const { payload } = await latency;
+    expect(payload).toMatchObject({ playerId: guest.playerId, rtt: 8 });
+    expect(payload.serverMs).toBeGreaterThanOrEqual(0);
+    expect(payload.serverMs).toBeLessThan(50);
+  });
+
+  it('ne transmet rien sans aller-retour mesuré', async () => {
+    await request(consoleSocket, 'room:dev-mode', { enabled: true });
+    const seen = record(consoleSocket);
+    await ping();
+    await settle();
+    expect(seen.map((m) => m.type)).not.toContain('net:latency');
+  });
+});

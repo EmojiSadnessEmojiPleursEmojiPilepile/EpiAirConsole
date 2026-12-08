@@ -1,19 +1,26 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { addSimulatedController, enableDevMode, openConsole, simulated } from './helpers.ts';
+import {
+  addSimulatedController,
+  enableDevMode,
+  joinFromPhone,
+  openConsole,
+  simulated,
+} from './helpers.ts';
 
 const NICKNAMES = ['Zoé', 'Malo', 'Inès', 'Sacha'];
 
 // Une seule console pour le fichier : le serveur limite la création de salons.
 test.describe.configure({ mode: 'serial' });
 let page: Page;
+let code: string;
 const controllers: FrameLocator[] = [];
 
 test.beforeAll(async ({ browser }) => {
   // axe demande une page ouverte dans un contexte créé par le test.
   page = await (await browser.newContext()).newPage();
-  await openConsole(page);
+  code = await openConsole(page);
   await enableDevMode(page);
 });
 
@@ -97,4 +104,22 @@ test('le journal montre, filtre, met en pause et exporte les messages', async ()
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(results.violations).toEqual([]);
+});
+
+test('la latence de chaque joueur est affichée et mise à jour', async ({ browser }) => {
+  const panel = page.getByRole('region', { name: 'Latence' });
+  const row = (nickname: string) => panel.getByRole('row').filter({ hasText: nickname });
+  const value = /([0-9]+ ms|< 1 ms)/;
+
+  // Manette simulée : mesure exacte, de l'appui à la remise au jeu.
+  await simulated(page, 1).getByRole('button', { name: 'Appuyer' }).click();
+  await expect(row('Zoé')).toContainText('Exacte');
+  await expect(row('Zoé')).toContainText(value);
+
+  // Téléphone : mesure estimée à partir des pings toutes les 2 s.
+  const phone = await browser.newPage();
+  await joinFromPhone(phone, code, 'Lina');
+  await expect(row('Lina')).toContainText('Estimée', { timeout: 6000 });
+  await expect(row('Lina')).toContainText(value);
+  await phone.close();
 });
