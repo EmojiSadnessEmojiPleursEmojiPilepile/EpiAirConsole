@@ -4,6 +4,7 @@ import {
   REASON_MAX_LENGTH,
   accessibilityOptionsSchema,
   controllerInputSchema,
+  durationSchema,
   hapticsPatternSchema,
   idSchema,
   layoutSchema,
@@ -61,7 +62,8 @@ export const clientMessages = {
   'game:achievement': z.object({ playerId: idSchema, achievementId: slugSchema }),
   'game:crashed': z.object({ reason: z.string().max(REASON_MAX_LENGTH) }),
   'player:accessibility': z.object({ options: accessibilityOptionsSchema }),
-  'net:ping': z.object({ clientTime: timestampSchema }),
+  // rtt : dernier aller-retour mesuré par le client, en millisecondes.
+  'net:ping': z.object({ clientTime: timestampSchema, rtt: durationSchema.optional() }),
 } as const;
 
 export const serverMessages = {
@@ -89,6 +91,8 @@ export const serverMessages = {
   'controller:haptics': z.object({ pattern: hapticsPatternSchema }),
   'room:accessibility': z.object({ playerId: idSchema, options: accessibilityOptionsSchema }),
   'net:pong': z.object({ clientTime: timestampSchema, serverTime: timestampSchema }),
+  // Mode développeur : aller-retour d'une manette et temps de traitement de ses entrées par le serveur.
+  'net:latency': z.object({ playerId: idSchema, rtt: durationSchema, serverMs: durationSchema }),
   error: protocolErrorSchema,
 } as const;
 
