@@ -4,7 +4,9 @@ import QrcodeVue from 'qrcode.vue';
 import DevPanel from '../components/DevPanel.vue';
 import GameFrame from '../components/GameFrame.vue';
 import MessageList from '../components/MessageList.vue';
+import MessageLog from '../components/MessageLog.vue';
 import { useConsoleRoom } from '../composables/useConsoleRoom';
+import { useMessageLog, type LogLayer, type Traffic } from '../devtools/message-log';
 import { useLobby } from '../composables/useLobby';
 import { controllerJoinUrl } from '../join-url';
 
@@ -20,11 +22,13 @@ const {
   setDevMode,
   onServerMessage,
   gameState,
-} = useConsoleRoom();
+} = useConsoleRoom({ onTraffic: (traffic) => record('socket', traffic) });
 
-// Le journal du mode développeur (#73) remplacera la console du navigateur.
-function logGame(entry: { level: string; message: string }): void {
-  console.info(`[jeu] ${entry.level} : ${entry.message}`);
+// Le journal n'enregistre qu'en mode développeur.
+const log = useMessageLog();
+const { entries: logEntries, paused: logPaused } = log;
+function record(layer: LogLayer, traffic: Traffic): void {
+  if (devMode.value) log.record(layer, traffic);
 }
 
 // L'iframe part tout de suite, sans attendre le room:state du serveur.
@@ -92,6 +96,14 @@ const joinUrl = computed(() =>
     <!-- Le simulateur reste visible pendant la partie : colonne fixe à droite, au-dessus du jeu. -->
     <aside v-if="devMode" class="dev-aside">
       <DevPanel :code="code" />
+      <MessageLog
+        :entries="logEntries"
+        :players="players"
+        :paused="logPaused"
+        :code="code"
+        @pause="logPaused = $event"
+        @clear="log.clear"
+      />
     </aside>
 
     <GameFrame
@@ -101,7 +113,7 @@ const joinUrl = computed(() =>
       :send="send"
       :state="gameState"
       :subscribe="onServerMessage"
-      @log="logGame"
+      @traffic="record('game', $event)"
       @stopped="onGameStopped"
     />
   </main>
@@ -197,6 +209,9 @@ h2 {
   padding: 16px;
   overflow-y: auto;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   background: #14182c;
 }
 .host.dev :deep(.game-frame) {
