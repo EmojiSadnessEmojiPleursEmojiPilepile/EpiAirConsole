@@ -54,6 +54,10 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
    cp .env.example .env
    ```
    Les valeurs par défaut suffisent pour le développement. Le fichier `.env.example` décrit chaque variable.
+4. Installe le navigateur des tests de bout en bout :
+   ```bash
+   npx playwright install chromium
+   ```
 
 ## Lancement
 1. Lance la console, la manette et le serveur :
@@ -61,7 +65,7 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
    npm run dev
    ```
 2. Ouvre l'adresse de la console. Le terminal affiche cette adresse.
-3. Rejoins le salon avec le simulateur de manettes, dans un autre onglet.
+3. Pour rejoindre le salon sans téléphone, coche « Mode développeur » dans les réglages de la console. Puis clique sur « Ajouter une manette ».
 4. Pour jouer avec un smartphone, scanne le QR code de la console. Le téléphone doit être sur le même réseau.
 
 ## Tests
@@ -69,6 +73,7 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
 - `npm test -- <nom>` lance seulement les fichiers de test dont le nom contient `<nom>`.
 - `npm run test:watch` relance les tests à chaque modification du code.
 - `npm run test:e2e` lance les tests de bout en bout sur des mobiles émulés. Ces tests contrôlent aussi l'accessibilité (Playwright, axe).
+- `npm run test:all` lance tous les tests en une seule commande.
 - `npm run lint` analyse le code (ESLint).
 - `npm run format:check` vérifie le format du code (Prettier).
 - `npm run typecheck` vérifie les types (TypeScript).

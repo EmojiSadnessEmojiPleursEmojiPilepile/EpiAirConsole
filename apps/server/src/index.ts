@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toGameIndex } from '@capslock/protocol';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -35,7 +36,8 @@ let nextMessageId = 1;
 
 // ---------- Fichiers statiques : console, manette (/controller/), SDK (/sdk/v<protocole>/) et jeux (/games/<id>/) ----------
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
-const GAMES_DIR = fromHere('../../../games');
+// GAMES_DIR : autre dossier de jeux, relatif à la racine du dépôt (jeu des tests de bout en bout).
+const GAMES_DIR = resolve(fromHere('../../..'), process.env.GAMES_DIR ?? 'games');
 const games = await loadGames(GAMES_DIR);
 console.info(`Jeux chargés : ${games.size}`);
 const gameIndex = toGameIndex(games.values());

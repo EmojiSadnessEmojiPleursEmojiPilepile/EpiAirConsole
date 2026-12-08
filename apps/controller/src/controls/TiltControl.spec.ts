@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SIMULATED } from '../device/simulated';
 import TiltControl from './TiltControl.vue';
 
 function setup() {
@@ -103,6 +104,35 @@ describe('inclinaison', () => {
     tilt(10, 32.5);
     expect(wrapper.emitted('input')).toEqual([['move', [0, 0.5]]]);
     wrapper.unmount();
+  });
+
+  it('dans le simulateur, des curseurs remplacent le capteur', async () => {
+    vi.stubGlobal('DeviceOrientationEvent', class {});
+    const wrapper = mount(TiltControl, {
+      props: {
+        component: {
+          id: 'lean',
+          kind: 'tilt',
+          area: 'center',
+          label: { fr: 'Pencher', en: 'Lean' },
+        },
+      },
+      global: { provide: { [SIMULATED as symbol]: true } },
+    });
+    expect(wrapper.text()).not.toContain('Recentrer');
+    const sliders = wrapper.findAll('input[type="range"]');
+    expect(
+      sliders.map((slider) => wrapper.get(`label[for="${slider.attributes('id')}"]`).text()),
+    ).toEqual(['Avant (-1) ou arrière (1)', 'Gauche (-1) ou droite (1)']);
+    await sliders[1]!.setValue('0.5');
+    await sliders[0]!.setValue('-1');
+    // Au plus 30 envois par seconde : la deuxième valeur part après un court délai.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    tilt(90, 90);
+    expect(wrapper.emitted('input')).toEqual([
+      ['move', [0, 0.5]],
+      ['move', [-1, 0.5]],
+    ]);
   });
 
   it('garde les boutons quand le joueur refuse', async () => {

@@ -1,6 +1,7 @@
 // Tous les textes affichés par la manette. Une autre langue = un autre fichier de même forme.
 export const fr = {
   appTitle: 'Manette',
+  simulated: (slot: number) => `Simulée ${slot}`,
   connection: {
     connecting: 'Connexion au serveur…',
     lost: 'Connexion perdue. Reconnexion en cours…',
@@ -57,6 +58,9 @@ export const fr = {
       allow: 'Autoriser les mouvements',
       unavailable: 'Capteur de mouvement indisponible. Utilise les boutons.',
       recenter: 'Recentrer',
+      sliders: 'Curseurs du simulateur',
+      forwardBack: 'Avant (-1) ou arrière (1)',
+      leftRight: 'Gauche (-1) ou droite (1)',
       directions: {
         up: 'Pencher en avant',
         down: 'Pencher en arrière',

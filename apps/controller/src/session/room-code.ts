@@ -12,3 +12,11 @@ export function isRoomCode(code: string): boolean {
 export function roomFromUrl(search: string): string {
   return normalizeRoomCode(new URLSearchParams(search).get('room') ?? '');
 }
+
+// Numéro d'emplacement d'une manette simulée : /controller/?room=<code>&sim=<n>.
+export function simFromUrl(search: string): number | null {
+  const value = new URLSearchParams(search).get('sim');
+  if (value === null || !/^\d{1,2}$/.test(value)) return null;
+  const slot = Number(value);
+  return slot >= 1 ? slot : null;
+}

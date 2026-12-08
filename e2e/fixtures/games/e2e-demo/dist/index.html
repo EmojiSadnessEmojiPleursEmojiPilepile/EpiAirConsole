@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jeu de test</title>
+  </head>
+  <body>
+    <h1>Jeu de test</h1>
+    <p id="status">Démarrage…</p>
+    <ul id="inputs"></ul>
+    <!-- Jeu minimal : un bouton par manette, chaque appui est écrit dans la liste. -->
+    <script type="module">
+      import { connect } from '/sdk/v1/sdk-screen.js';
+
+      const sdk = await connect();
+      sdk.match.ready();
+      await sdk.controllers.set({
+        id: 'main',
+        orientation: 'portrait',
+        components: [
+          { id: 'go', kind: 'button', area: 'center', label: { fr: 'Appuyer', en: 'Press' } },
+        ],
+      });
+      document.getElementById('status').textContent = `Prêt : ${sdk.players.list().length} joueurs`;
+      sdk.on('input', (playerId, input) => {
+        if (input.k !== 'down') return;
+        const player = sdk.players.list().find((item) => item.playerId === playerId);
+        const item = document.createElement('li');
+        item.textContent = `${player?.nickname ?? playerId} appuie`;
+        document.getElementById('inputs').append(item);
+      });
+    </script>
+  </body>
+</html>

@@ -103,6 +103,20 @@ describe('arrivée des joueurs', () => {
     });
   });
 
+  it('compte les manettes simulées dans la limite de 8 joueurs', async () => {
+    const { code } = await openRoom(server.port);
+    for (let i = 0; i < 4; i++) await joinRoom(server.port, code, `Vrai ${i}`);
+    for (let i = 0; i < 4; i++) await joinRoom(server.port, code, `Simulée ${i}`, true);
+    const socket = await connectClient(server.port, '/controller');
+    const ack = await request(socket, 'room:join', {
+      code,
+      nickname: 'Neuf',
+      avatar,
+      simulated: true,
+    });
+    expect(ack).toMatchObject({ ok: false, error: { code: 'room-full' } });
+  });
+
   it('bloque l’adresse IP après 10 codes faux en une minute', async () => {
     const socket = await connectClient(server.port, '/controller');
     const wrong = { code: '00000000', nickname: 'Zoé', avatar, simulated: false };

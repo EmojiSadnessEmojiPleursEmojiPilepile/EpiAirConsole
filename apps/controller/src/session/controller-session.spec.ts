@@ -67,6 +67,14 @@ describe('rejoindre un salon', () => {
     expect(session.phase.value).toBe('join');
   });
 
+  it('dit au serveur qu’une manette du simulateur est simulée', async () => {
+    socket.answer = () => joined;
+    const session = createControllerSession({ socket, storage, preferences, simulated: true });
+    session.start();
+    await session.join(CODE, 'Robot');
+    expect(socket.sent[0]).toMatchObject({ type: 'room:join', payload: { simulated: true } });
+  });
+
   it("envoie room:join avec l'avatar unique et range le jeton", async () => {
     socket.answer = () => joined;
     const session = setup();

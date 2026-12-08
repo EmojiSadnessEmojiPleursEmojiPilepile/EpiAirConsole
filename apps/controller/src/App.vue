@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { io } from 'socket.io-client';
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  provide,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import AccessibilityButton from './accessibility/AccessibilityButton.vue';
 import AccessibilityMenu from './accessibility/AccessibilityMenu.vue';
 import { applyAccessibility } from './accessibility/accessibility-options';
@@ -14,26 +23,38 @@ import {
   orientationMatches,
   requestFullscreen,
 } from './device/screen-orientation';
+import { SIMULATED } from './device/simulated';
 import { createWakeLock, type WakeLockApi } from './device/wake-lock';
 import ControllerLayout from './layout/ControllerLayout.vue';
 import { t } from './i18n/fr';
 import { createControllerSession } from './session/controller-session';
-import { roomFromUrl } from './session/room-code';
+import { roomFromUrl, simFromUrl } from './session/room-code';
+import { scopedStorage } from './session/session-storage';
 import JoinView from './views/JoinView.vue';
 import LobbyView from './views/LobbyView.vue';
+
+// Manette simulée : emplacement lu dans l'adresse (ADR-0020).
+const sim = simFromUrl(window.location.search);
+const simulated = sim !== null;
+provide(SIMULATED, simulated);
 
 const beeper = createBeeper();
 const hapticsVisible = ref(false);
 
 const session = createControllerSession({
   socket: io('/controller', { autoConnect: false }),
-  storage: sessionStorage,
+  storage: simulated ? scopedStorage(sessionStorage, `sim-${sim}`) : sessionStorage,
   preferences: localStorage,
   initialCode: roomFromUrl(window.location.search),
+  simulated,
+  // En mode simulé, la vibration devient seulement un retour visuel.
   onHaptics: (pattern) =>
     playHaptics(pattern, accessibility.value, {
-      vibrate: typeof navigator.vibrate === 'function' ? (p) => navigator.vibrate(p) : undefined,
-      beep: beeper.beep,
+      vibrate:
+        !simulated && typeof navigator.vibrate === 'function'
+          ? (p) => navigator.vibrate(p)
+          : undefined,
+      beep: simulated ? () => undefined : beeper.beep,
       show: (visible) => (hapticsVisible.value = visible),
     }),
 });
@@ -74,9 +95,10 @@ watch(accessibility, (options) => applyAccessibility(options, document.documentE
 });
 
 // Fonctions du téléphone : plein écran et orientation seulement sur un écran tactile.
-const touch = isTouchDevice();
+// Ni plein écran, ni verrou d'écran, ni orientation en mode simulé.
+const touch = !simulated && isTouchDevice();
 const wakeLock = createWakeLock(
-  (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock,
+  simulated ? undefined : (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock,
   () => document.visibilityState === 'visible',
 );
 const orientationLocked = ref(false);
@@ -141,6 +163,7 @@ onUnmounted(() => {
   <div class="app" :class="{ 'haptics-on': hapticsVisible }">
     <ConnectionStatus :connected="connected || phase === 'join' || phase === 'replaced'" />
     <header class="app-bar">
+      <p v-if="sim !== null" class="sim-badge">{{ t.simulated(sim) }}</p>
       <HostButton
         v-if="phase === 'joined' && isHost"
         ref="hostButton"
@@ -237,6 +260,14 @@ onUnmounted(() => {
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0 0.75rem;
 }
 /* Remplace la vibration quand le téléphone ne vibre pas. */
+.sim-badge {
+  margin: 0 auto 0 0;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+  font-weight: 700;
+  align-self: center;
+}
 .haptics-on {
   box-shadow: inset 0 0 0 6px var(--color-flame);
 }

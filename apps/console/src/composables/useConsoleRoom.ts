@@ -37,6 +37,7 @@ export function useConsoleRoom() {
   const code = ref<string | null>(null);
   const players = ref<PublicPlayer[]>([]);
   const hostPlayerId = ref<string | null>(null);
+  const devMode = ref(false);
   const error = ref('');
   const currentGame = ref<{ gameId: string; matchId: string } | null>(null);
   const accessibility = new Map<string, AccessibilityOptions>();
@@ -54,6 +55,12 @@ export function useConsoleRoom() {
     } catch {
       return { ok: false, error: { code: 'timeout', message: "Le serveur n'a pas répondu." } };
     }
+  }
+
+  // Réglages de la console : la console envoie room:dev-mode comme la manette de l'hôte.
+  async function setDevMode(enabled: boolean): Promise<void> {
+    const ack = await send('room:dev-mode', { enabled });
+    if (!ack.ok) error.value = ack.error.message;
   }
 
   function onServerMessage(listener: (message: ServerMessage) => void): () => void {
@@ -120,6 +127,7 @@ export function useConsoleRoom() {
     if (message.type === 'room:state') {
       players.value = message.payload.players;
       hostPlayerId.value = message.payload.hostPlayerId;
+      devMode.value = message.payload.devMode;
       if (message.payload.state !== 'in-game') currentGame.value = null;
     } else if (message.type === 'game:started') {
       currentGame.value = message.payload;
@@ -129,6 +137,7 @@ export function useConsoleRoom() {
       code.value = null;
       players.value = [];
       hostPlayerId.value = null;
+      devMode.value = false;
       currentGame.value = null;
       accessibility.clear();
       sessionStorage.removeItem(CONSOLE_STORAGE_KEY);
@@ -140,5 +149,16 @@ export function useConsoleRoom() {
   onMounted(() => socket.connect());
   onUnmounted(() => socket.disconnect());
 
-  return { code, players, hostPlayerId, error, currentGame, send, onServerMessage, gameState };
+  return {
+    code,
+    players,
+    hostPlayerId,
+    devMode,
+    error,
+    currentGame,
+    send,
+    setDevMode,
+    onServerMessage,
+    gameState,
+  };
 }

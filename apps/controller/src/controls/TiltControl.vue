@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Component } from '@capslock/protocol';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { inject, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { SIMULATED } from '../device/simulated';
 import { localized, t } from '../i18n/fr';
 import { JOYSTICK_THRESHOLD, createContinuousSender, type Vector } from './continuous-sender';
 import { ARROW_POINTS, KEY_DIRECTIONS, vectorOf, type Direction } from './directions';
@@ -17,7 +18,11 @@ defineProps<{ component: Extract<Component, { kind: 'tilt' }> }>();
 const emit = defineEmits<{ input: [kind: 'move', tilt: Vector] }>();
 
 const DIRECTIONS: Direction[] = ['up', 'left', 'right', 'down'];
-const support = ref<TiltSupport | 'denied'>(tiltSupport());
+const id = useId();
+// Dans le simulateur, des curseurs remplacent le capteur (ADR-0020).
+const simulated = inject(SIMULATED, false);
+const support = ref<TiltSupport | 'denied' | 'sliders'>(simulated ? 'sliders' : tiltSupport());
+const sliders = ref<Vector>([0, 0]);
 const tilt = ref<Vector>([0, 0]);
 const sender = createContinuousSender((value) => emit('input', 'move', value), {
   threshold: JOYSTICK_THRESHOLD,
@@ -52,6 +57,13 @@ async function allow(): Promise<void> {
   } else {
     support.value = 'denied';
   }
+}
+
+function slide(axis: 0 | 1, event: Event): void {
+  const next: Vector = [...sliders.value];
+  next[axis] = Number((event.target as HTMLInputElement).value);
+  sliders.value = next;
+  send(next);
 }
 
 // La position actuelle devient la position de repos.
@@ -101,6 +113,33 @@ onBeforeUnmount(() => {
       <p>{{ t.controls.tilt.allowText }}</p>
       <button class="button" type="button" @click="allow">{{ t.controls.tilt.allow }}</button>
     </div>
+    <fieldset v-else-if="support === 'sliders'" class="sliders">
+      <legend>{{ t.controls.tilt.sliders }}</legend>
+      <label :for="`${id}-forward`" class="slider">
+        {{ t.controls.tilt.forwardBack }}
+        <input
+          :id="`${id}-forward`"
+          type="range"
+          min="-1"
+          max="1"
+          step="0.05"
+          :value="sliders[0]"
+          @input="slide(0, $event)"
+        />
+      </label>
+      <label :for="`${id}-side`" class="slider">
+        {{ t.controls.tilt.leftRight }}
+        <input
+          :id="`${id}-side`"
+          type="range"
+          min="-1"
+          max="1"
+          step="0.05"
+          :value="sliders[1]"
+          @input="slide(1, $event)"
+        />
+      </label>
+    </fieldset>
     <p v-else-if="support === 'denied' || support === 'none'" class="notice">
       {{ t.controls.tilt.unavailable }}
     </p>
@@ -145,6 +184,24 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 0.75rem;
   max-width: 20rem;
+}
+.sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+}
+.slider {
+  display: flex;
+  flex-direction: column;
+}
+.sliders input {
+  min-height: var(--touch-target-min);
+  accent-color: var(--focus);
 }
 .notice {
   margin: 0;
