@@ -137,6 +137,7 @@ describe('événements de la console', () => {
       valid: { playerId: 'p1', c: 'jump', k: 'down', t: 10 },
       invalid: { playerId: 'p1', c: 'jump', k: 'down' },
     },
+    'player:disconnected': { valid: { playerId: 'p1' }, invalid: { playerId: '' } },
     'player:left': {
       valid: { playerId: 'p1', reason: 'timeout' },
       invalid: { playerId: 'p1', reason: 'gone' },

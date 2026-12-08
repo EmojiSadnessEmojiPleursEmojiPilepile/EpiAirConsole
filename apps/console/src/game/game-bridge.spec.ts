@@ -237,6 +237,7 @@ describe('messages du serveur', () => {
       'player:input',
       { playerId: 'p1', c: 'jump', k: 'down', t: 5 },
     ],
+    ['room:player-disconnected', { playerId: 'p1' }, 'player:disconnected', { playerId: 'p1' }],
     [
       'room:player-left',
       { playerId: 'p1', reason: 'left' },
