@@ -1,4 +1,4 @@
-import type { Layout } from '@capslock/protocol';
+import type { Component, Layout } from '@capslock/protocol';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import ControllerLayout from './ControllerLayout.vue';
@@ -13,7 +13,13 @@ const layout: Layout = {
     { id: 'jump', kind: 'button', area: 'right', label: label('Sauter') },
     { id: 'info', kind: 'status', area: 'top', label: label('Annonce') },
     { id: 'aim', kind: 'joystick', area: 'center', label: label('Viser') },
-    { id: 'lean', kind: 'tilt', area: 'bottom', label: label('Pencher') },
+    // Composant d'une version plus récente du protocole.
+    {
+      id: 'later',
+      kind: 'hologram',
+      area: 'bottom',
+      label: label('Plus tard'),
+    } as unknown as Component,
   ],
 };
 
@@ -56,6 +62,6 @@ describe('disposition de la manette', () => {
   });
 
   it('signale un composant pas encore disponible', () => {
-    expect(setup().get('[data-component="lean"]').text()).toContain('tilt');
+    expect(setup().get('[data-component="later"]').text()).toContain('hologram');
   });
 });

@@ -3,11 +3,16 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCESSIBILITY_STORAGE_KEY } from './accessibility/accessibility-options';
 import { FakeSocket } from './session/fake-socket';
+import { writeSession } from './session/session-storage';
 
 const sockets: FakeSocket[] = [];
 vi.mock('socket.io-client', () => ({
   io: () => {
     const socket = new FakeSocket();
+    socket.answer = () => ({
+      ok: true,
+      data: { playerId: 'p1', sessionToken: 'token-1', isHost: true },
+    });
     sockets.push(socket);
     return socket;
   },
@@ -22,7 +27,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(() => wrapper?.unmount());
+afterEach(() => {
+  wrapper?.unmount();
+  vi.useRealTimers();
+});
 
 describe('application manette', () => {
   it("ouvre le menu d'accessibilité, puis rend le focus au bouton", async () => {
@@ -52,6 +60,18 @@ describe('application manette', () => {
       ...DEFAULT_ACCESSIBILITY_OPTIONS,
       textSize: 'large',
     });
+  });
+
+  it('remplace la vibration par un retour visuel quand le téléphone ne vibre pas', async () => {
+    vi.useFakeTimers();
+    writeSession(sessionStorage, { code: '12345678', sessionToken: 'token-1' });
+    wrapper = mount(App);
+    await flushPromises();
+    sockets.at(-1)!.receive('controller:haptics', { pattern: [100] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wrapper.get('.app').classes()).toContain('haptics-on');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(wrapper.get('.app').classes()).not.toContain('haptics-on');
   });
 
   it('connecte la socket au démarrage et la coupe à la fermeture', () => {
