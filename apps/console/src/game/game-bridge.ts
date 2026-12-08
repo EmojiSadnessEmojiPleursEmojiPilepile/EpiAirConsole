@@ -18,8 +18,12 @@ export type ServerLink = (type: ClientMessageType, payload: unknown) => Promise<
 export type GameBridgeHooks = {
   send: ServerLink;
   state: () => GameState;
+  onConnected: () => void;
+  onPong: () => void;
   onReady: () => void;
   onLog: (entry: { level: 'info' | 'warn' | 'error'; message: string }) => void;
+  // Version refusée, plantage annoncé par le jeu ou inondation du canal.
+  onFailure: (reason: string) => void;
 };
 
 type Frame = { readonly contentWindow: Pick<Window, 'postMessage'> | null };
@@ -34,10 +38,13 @@ const GAME_TO_SERVER: Readonly<Record<string, ClientMessageType>> = {
   'match:resume': 'game:resume',
   'match:end': 'game:end',
   'achievement:unlock': 'game:achievement',
-  'match:crashed': 'game:crashed',
 };
 
-const INCOMPATIBLE_REASON = 'Version du protocole jeu ↔ console refusée.';
+export const CONSOLE_REQUEST_TIMEOUT_MS = 2000;
+export const GAME_MESSAGES_PER_SECOND = 100;
+export const FLOOD_STOP_SECONDS = 6;
+export const INCOMPATIBLE_REASON = 'Version du protocole jeu ↔ console refusée.';
+export const FLOOD_REASON = 'Le jeu inonde le canal de messages.';
 const ABOUT_MAX_LENGTH = 64;
 
 type ConsoleRequestType = keyof typeof consoleRequestResponses;
@@ -51,6 +58,9 @@ export class GameBridge {
   #port: MessagePort | null = null;
   #nextId = 0;
   #paused = false;
+  #second = -1;
+  #count = 0;
+  #floodStart: number | null = null;
 
   constructor(frame: Frame, host: EventTarget, hooks: GameBridgeHooks) {
     this.#frame = frame;
@@ -74,6 +84,10 @@ export class GameBridge {
 
   get connected(): boolean {
     return this.#port !== null;
+  }
+
+  ping(): void {
+    this.#emit('sdk:ping', {});
   }
 
   // Tableau 7.4 de CONTROLLERS_AND_SDK.md : message du serveur → message pour le jeu.
@@ -119,7 +133,11 @@ export class GameBridge {
     }
   }
 
-  request(type: ConsoleRequestType, payload: unknown): Promise<Ack<unknown>> {
+  request(
+    type: ConsoleRequestType,
+    payload: unknown,
+    timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS,
+  ): Promise<Ack<unknown>> {
     const port = this.#port;
     if (!port) {
       const error = { code: 'invalid-state' as const, message: "Le jeu n'est pas connecté." };
@@ -127,7 +145,19 @@ export class GameBridge {
     }
     const id = this.#nextId++;
     return new Promise((resolve) => {
-      this.#pending.set(id, { resolve });
+      const timer = setTimeout(() => {
+        this.#pending.delete(id);
+        resolve({
+          ok: false,
+          error: { code: 'timeout', message: `Le jeu n'a pas répondu à ${type}.` },
+        });
+      }, timeoutMs);
+      this.#pending.set(id, {
+        resolve: (ack) => {
+          clearTimeout(timer);
+          resolve(ack);
+        },
+      });
       port.postMessage({ id, type, payload });
     });
   }
@@ -145,7 +175,7 @@ export class GameBridge {
         { type: 'sdk:incompatible', payload: { supported: [...GAME_PROTOCOL_VERSIONS] } },
         '*',
       );
-      void this.#hooks.send('game:crashed', { reason: INCOMPATIBLE_REASON });
+      this.#hooks.onFailure(INCOMPATIBLE_REASON);
       return;
     }
 
@@ -162,9 +192,11 @@ export class GameBridge {
       '*',
       [channel.port2],
     );
+    this.#hooks.onConnected();
   };
 
   async #onGameMessage(raw: unknown): Promise<void> {
+    if (!this.#withinRate()) return;
     const parsed = parseGameMessage(raw);
     if (!parsed.ok) {
       this.#refuse(raw, parsed.error.code, parsed.error.message);
@@ -173,7 +205,14 @@ export class GameBridge {
     const message = parsed.message;
     if (message.form === 'response') return this.#settle(message);
 
-    if (message.type === 'sdk:pong') return;
+    if (message.type === 'sdk:pong') {
+      this.#hooks.onPong();
+      return;
+    }
+    if (message.type === 'match:crashed') {
+      this.#hooks.onFailure((message.payload as { reason: string }).reason);
+      return;
+    }
     if (message.type === 'sdk:log') {
       this.#hooks.onLog(message.payload as Parameters<GameBridgeHooks['onLog']>[0]);
       return;
@@ -191,6 +230,31 @@ export class GameBridge {
     } else if (!ack.ok) {
       this.#emit('sdk:error', { ...ack.error, about: message.type });
     }
+  }
+
+  // Après FLOOD_STOP_SECONDS secondes de suite au-dessus de la limite, le jeu est arrêté.
+  #withinRate(): boolean {
+    const second = Math.floor(Date.now() / 1000);
+    if (second !== this.#second) {
+      const floodGoesOn = second === this.#second + 1 && this.#count > GAME_MESSAGES_PER_SECOND;
+      if (!floodGoesOn) this.#floodStart = null;
+      this.#second = second;
+      this.#count = 0;
+    }
+    this.#count++;
+    if (this.#count <= GAME_MESSAGES_PER_SECOND) return true;
+
+    this.#floodStart ??= second;
+    if (second - this.#floodStart + 1 >= FLOOD_STOP_SECONDS) {
+      if (this.#count === GAME_MESSAGES_PER_SECOND + 1) this.#hooks.onFailure(FLOOD_REASON);
+    } else if (this.#count === GAME_MESSAGES_PER_SECOND + 1) {
+      this.#emit('sdk:error', {
+        code: 'rate-limited',
+        about: '',
+        message: `Plus de ${GAME_MESSAGES_PER_SECOND} messages par seconde : les suivants sont ignorés.`,
+      });
+    }
+    return false;
   }
 
   #settle(response: Extract<PortMessage, { form: 'response' }>): void {
