@@ -12,6 +12,7 @@ import {
 } from '@capslock/protocol';
 import { io } from 'socket.io-client';
 import { onMounted, onUnmounted, ref } from 'vue';
+import type { Traffic } from '../devtools/message-log';
 import { buildGameState, toAck } from '../game/game-state';
 
 const SERVER_TIMEOUT_MS = 5000;
@@ -33,7 +34,12 @@ function storedSession(): ConsoleSession | null {
   }
 }
 
-export function useConsoleRoom() {
+export interface ConsoleRoomOptions {
+  // Journal du mode développeur : chaque message Socket.IO envoyé ou reçu.
+  onTraffic?: (traffic: Traffic) => void;
+}
+
+export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
   const code = ref<string | null>(null);
   const players = ref<PublicPlayer[]>([]);
   const hostPlayerId = ref<string | null>(null);
@@ -46,12 +52,21 @@ export function useConsoleRoom() {
 
   const socket = io('/console', { autoConnect: false });
 
+  async function emit(type: ClientMessageType, payload: unknown, timeoutMs?: number) {
+    onTraffic?.({ direction: 'out', type, payload });
+    const sender = timeoutMs === undefined ? socket : socket.timeout(timeoutMs);
+    const raw: unknown = await sender.emitWithAck('message', {
+      v: PROTOCOL_VERSION,
+      type,
+      payload,
+    });
+    onTraffic?.({ direction: 'in', type, payload: raw, reply: true });
+    return raw;
+  }
+
   async function send(type: ClientMessageType, payload: unknown): Promise<Ack<unknown>> {
     try {
-      const raw: unknown = await socket
-        .timeout(SERVER_TIMEOUT_MS)
-        .emitWithAck('message', { v: PROTOCOL_VERSION, type, payload });
-      return toAck(raw);
+      return toAck(await emit(type, payload, SERVER_TIMEOUT_MS));
     } catch {
       return { ok: false, error: { code: 'timeout', message: "Le serveur n'a pas répondu." } };
     }
@@ -78,13 +93,7 @@ export function useConsoleRoom() {
   }
 
   async function createRoom(): Promise<void> {
-    const ack = createAckSchema.safeParse(
-      await socket.emitWithAck('message', {
-        v: PROTOCOL_VERSION,
-        type: 'room:create',
-        payload: { locale },
-      }),
-    );
+    const ack = createAckSchema.safeParse(await emit('room:create', { locale }));
     if (!ack.success) {
       error.value = 'Réponse du serveur illisible.';
     } else if (ack.data.ok) {
@@ -98,13 +107,7 @@ export function useConsoleRoom() {
 
   // Après une coupure ou un rechargement, la console reprend son salon pendant le délai de grâce.
   async function resumeRoom(session: ConsoleSession): Promise<boolean> {
-    const ack = resumeAckSchema.safeParse(
-      await socket.emitWithAck('message', {
-        v: PROTOCOL_VERSION,
-        type: 'room:resume-console',
-        payload: session,
-      }),
-    );
+    const ack = resumeAckSchema.safeParse(await emit('room:resume-console', session));
     if (!ack.success || !ack.data.ok) {
       sessionStorage.removeItem(CONSOLE_STORAGE_KEY);
       return false;
@@ -122,6 +125,8 @@ export function useConsoleRoom() {
 
   socket.on('message', (raw: unknown) => {
     const parsed = parseServerMessage(raw);
+    const type = parsed.ok ? parsed.message.type : 'invalide';
+    onTraffic?.({ direction: 'in', type, payload: parsed.ok ? parsed.message.payload : raw });
     if (!parsed.ok) return;
     const { message } = parsed;
     if (message.type === 'room:state') {

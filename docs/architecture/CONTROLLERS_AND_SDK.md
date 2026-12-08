@@ -409,6 +409,15 @@ Fonctions :
 
 Le panneau est utilisable au clavier.
 
+| Règle | Détail |
+|---|---|
+| Enregistrement | Seulement en mode développeur. Le journal garde les 500 derniers messages. |
+| Réponses | Une réponse (ack) a sa propre ligne, avec le type de la requête et la mention « (réponse) ». |
+| Joueur | `playerId`, `player.playerId` ou `target` du contenu. « Tous » pour `target: "all"`. |
+| Entrées continues | `game:input` et `player:input` avec `k` à `move` ou `stroke`, et les battements de cœur (`net:ping`, `net:pong`, `sdk:ping`, `sdk:pong`). Masquées par défaut. |
+| Jetons | `consoleToken` et `sessionToken` sont masqués à l'affichage et à l'export. |
+| Export | Fichier `journal-<code>.json` avec les lignes affichées (filtres compris) et l'heure ISO 8601. |
+
 ### 12.3 Mesure de la latence
 | Manette | Mesure | Méthode |
 |---|---|---|

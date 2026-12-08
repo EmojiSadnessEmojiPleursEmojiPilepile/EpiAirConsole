@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { addSimulatedController, enableDevMode, openConsole, simulated } from './helpers.ts';
 
@@ -9,12 +11,13 @@ let page: Page;
 const controllers: FrameLocator[] = [];
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  // axe demande une page ouverte dans un contexte créé par le test.
+  page = await (await browser.newContext()).newPage();
   await openConsole(page);
   await enableDevMode(page);
 });
 
-test.afterAll(() => page.close());
+test.afterAll(() => page.context().close());
 
 test('une partie se joue avec 4 manettes simulées', async () => {
   for (const [index, nickname] of NICKNAMES.entries()) {
@@ -55,4 +58,43 @@ test('les manettes simulées gardent leur session après un rechargement', async
       .click();
     await expect(game.locator('#inputs li').last()).toHaveText(`${nickname} appuie`);
   }
+});
+
+test('le journal montre, filtre, met en pause et exporte les messages', async () => {
+  const log = page.getByRole('region', { name: 'Journal des messages' });
+  const lines = log.getByRole('list').getByRole('listitem');
+  await log.getByLabel('Type').selectOption('player:input');
+  await log.getByLabel('Joueur').selectOption({ label: 'Malo' });
+  await simulated(page, 2).getByRole('button', { name: 'Appuyer' }).click();
+  await expect(lines.first()).toContainText('Console → jeu');
+  await expect(lines.first()).toContainText('Malo');
+  // Un appui donne deux lignes : k « down » puis k « up », la plus récente en haut.
+  await expect(lines.nth(1)).toContainText('"k":"down"');
+  for (const line of await lines.all()) await expect(line).toContainText('player:input');
+
+  // En pause, un nouvel appui n'ajoute aucune ligne.
+  const count = await lines.count();
+  await log.getByRole('button', { name: 'Mettre le journal en pause' }).click();
+  await simulated(page, 2).getByRole('button', { name: 'Appuyer' }).click();
+  await expect(page.frameLocator('iframe[title="Jeu en cours"]').locator('#inputs li')).toHaveCount(
+    NICKNAMES.length * 2 + 2,
+  );
+  await expect(lines).toHaveCount(count);
+  await log.getByRole('button', { name: 'Reprendre le journal' }).click();
+
+  const download = page.waitForEvent('download');
+  await log.getByRole('button', { name: 'Exporter en JSON' }).click();
+  const exported = JSON.parse(await readFile(await (await download).path(), 'utf8')) as {
+    type: string;
+  }[];
+  expect(exported.length).toBe(count);
+  expect(exported.every(({ type }) => type === 'player:input')).toBe(true);
+
+  // Le panneau se parcourt au clavier : la liste reçoit le focus pour défiler.
+  await expect(log.getByRole('list')).toHaveAttribute('tabindex', '0');
+  const results = await new AxeBuilder({ page })
+    .include('.message-log')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
 });
