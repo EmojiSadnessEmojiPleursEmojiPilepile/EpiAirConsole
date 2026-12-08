@@ -31,6 +31,13 @@ export const fr = {
   layout: {
     title: 'Manette',
   },
+  controls: {
+    directions: { up: 'Haut', down: 'Bas', left: 'Gauche', right: 'Droite' },
+    choiceSubmit: 'Valider',
+    textSubmit: 'Envoyer',
+    noCards: 'Aucune carte.',
+    unavailable: (kind: string) => `Composant « ${kind} » bientôt disponible.`,
+  },
   notices: {
     closed: 'Le salon est fermé.',
     kicked: "L'hôte t'a retiré du salon.",
@@ -47,3 +54,8 @@ export const fr = {
 } as const;
 
 export const t = fr;
+
+// Texte fourni par le jeu, en français et en anglais.
+export function localized(text: { fr: string; en: string }): string {
+  return text.fr;
+}

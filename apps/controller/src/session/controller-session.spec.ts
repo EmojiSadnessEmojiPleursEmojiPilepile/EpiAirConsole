@@ -352,3 +352,50 @@ describe('vérification au retour au premier plan', () => {
     expect(socket.connected).toBe(false);
   });
 });
+
+describe('entrées et messages privés', () => {
+  async function playing() {
+    socket.answer = () => joined;
+    const session = setup();
+    await session.join(CODE, 'Zoé');
+    socket.receive('room:state', roomState('in-game'));
+    socket.receive('controller:layout', { layout });
+    socket.sent = [];
+    return session;
+  }
+
+  it('envoie controller:input au format court', async () => {
+    const session = await playing();
+    session.sendInput('jump', 'down');
+    session.sendInput('move', 'down', 'left');
+    expect(socket.sent).toEqual([
+      { v: 1, type: 'controller:input', payload: { c: 'jump', k: 'down' } },
+      { v: 1, type: 'controller:input', payload: { c: 'move', k: 'down', d: 'left' } },
+    ]);
+  });
+
+  it("n'envoie rien sans disposition ou sans connexion", async () => {
+    const session = await playing();
+    socket.drop('transport close');
+    session.sendInput('jump', 'down');
+    socket.connect();
+    socket.sent = [];
+    socket.receive('room:state', roomState('lobby'));
+    session.sendInput('jump', 'down');
+    expect(socket.sent).toEqual([]);
+  });
+
+  it('garde la valeur de chaque composant d’affichage', async () => {
+    const session = await playing();
+    socket.receive('controller:private', { component: 'info', value: 'À toi' });
+    socket.receive('controller:private', { component: 'hand', value: [] });
+    expect(session.privateValues.value).toEqual({ info: 'À toi', hand: [] });
+  });
+
+  it('oublie les valeurs privées quand la disposition change', async () => {
+    const session = await playing();
+    socket.receive('controller:private', { component: 'info', value: 'À toi' });
+    socket.receive('controller:layout', { layout });
+    expect(session.privateValues.value).toEqual({});
+  });
+});
