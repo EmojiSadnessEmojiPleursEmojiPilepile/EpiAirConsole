@@ -28,3 +28,13 @@ export function writeSession(storage: KeyValueStorage, session: StoredSession): 
 export function clearSession(storage: KeyValueStorage): void {
   storage.removeItem(SESSION_STORAGE_KEY);
 }
+
+// Les iframes du simulateur partagent sessionStorage : chaque emplacement a ses propres clés.
+export function scopedStorage(storage: KeyValueStorage, scope: string): KeyValueStorage {
+  const scoped = (key: string) => `${key}-${scope}`;
+  return {
+    getItem: (key) => storage.getItem(scoped(key)),
+    setItem: (key, value) => storage.setItem(scoped(key), value),
+    removeItem: (key) => storage.removeItem(scoped(key)),
+  };
+}

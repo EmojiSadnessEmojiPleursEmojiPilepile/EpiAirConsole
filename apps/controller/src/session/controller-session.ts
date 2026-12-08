@@ -66,6 +66,8 @@ export interface SessionOptions {
   // Stockage durable des préférences (localStorage) : elles restent d'un salon à l'autre.
   preferences: KeyValueStorage;
   initialCode?: string;
+  // Manette du simulateur de la console (ADR-0020).
+  simulated?: boolean;
   // Motif de vibration envoyé par le jeu (déjà filtré par le serveur si « sans vibration »).
   onHaptics?: (pattern: number[]) => void;
 }
@@ -83,6 +85,7 @@ export function createControllerSession({
   storage,
   preferences,
   initialCode = '',
+  simulated = false,
   onHaptics,
 }: SessionOptions) {
   const phase = ref<SessionPhase>('join');
@@ -248,7 +251,7 @@ export function createControllerSession({
       code: roomCode,
       nickname,
       avatar: AVATAR,
-      simulated: false,
+      simulated,
     });
     if (entry !== 'ok') phase.value = 'join';
     return entry === 'ok';
