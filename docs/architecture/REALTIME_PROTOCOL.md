@@ -85,8 +85,9 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 ### 4.4 Latence et diagnostic
 | Type | Sens | Payload |
 |---|---|---|
-| `net:ping` | Client → Serveur | `{ clientTime }` |
+| `net:ping` | Client → Serveur | `{ clientTime, rtt? }` (`rtt` : dernier aller-retour mesuré, en ms) |
 | `net:pong` | Serveur → Client | `{ clientTime, serverTime }` |
+| `net:latency` | Serveur → console | `{ playerId, rtt, serverMs }` (mode développeur seulement) |
 | `error` | Serveur → Client | `{ code, message }` |
 
 ## 5. Validation par le serveur
@@ -115,7 +116,8 @@ Règles :
 - Dessin au doigt : traits regroupés toutes les **50 ms (proposé)**.
 
 ## 7. Mesure de la latence
-1. Chaque client envoie `net:ping` toutes les 2 s et calcule l'aller-retour (RTT).
+1. Chaque client envoie `net:ping` toutes les 2 s et calcule l'aller-retour (RTT). Le ping suivant porte ce RTT (`rtt`).
+   En mode développeur, le serveur transmet à la console le RTT de chaque manette dans `net:latency`, avec `serverMs` : le temps de traitement de la dernière entrée de ce joueur (de la réception de `controller:input` à l'émission de `game:input`).
 2. Le décalage d'horloge client ↔ serveur est estimé à partir du RTT.
 3. Latence affichée en mode développeur = demi-RTT manette + demi-RTT console + temps de traitement serveur (différence entre réception et émission).
 4. Option de mesure de bout en bout : la console renvoie un accusé avec l'horodatage de l'image où l'action a été affichée.

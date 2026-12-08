@@ -426,6 +426,12 @@ Le panneau est utilisable au clavier.
 
 La latence est affichée pour chaque joueur et mise à jour en continu. Le temps de rendu du jeu n'est pas compté : il dépend du jeu, pas de la plateforme.
 
+| Règle | Détail |
+|---|---|
+| Manette simulée | À chaque entrée, l'iframe envoie à la console un message `capslock:simulated-input` (`postMessage`, même origine) avec l'heure de l'appui. La console accepte seulement les iframes du simulateur. |
+| Téléphone | Estimation = demi-RTT de la manette + `serverMs` + demi-RTT de la console (`net:latency`). |
+| Valeur affichée | Moyenne des 10 dernières mesures. Une manette simulée est « Estimée » jusqu'à son premier appui, puis « Exacte ». |
+
 ### 12.4 Charger un jeu local
 Un développeur teste son jeu en cours d'écriture, sans l'importer ([ADR-0021](../adr/ADR-0021-sdk-distribution.md)).
 
