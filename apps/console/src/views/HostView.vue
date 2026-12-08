@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import QrcodeVue from 'qrcode.vue';
+import DevPanel from '../components/DevPanel.vue';
 import GameFrame from '../components/GameFrame.vue';
 import MessageList from '../components/MessageList.vue';
 import { useConsoleRoom } from '../composables/useConsoleRoom';
@@ -8,8 +9,18 @@ import { useLobby } from '../composables/useLobby';
 import { controllerJoinUrl } from '../join-url';
 
 const { messages, connected } = useLobby('host');
-const { code, players, hostPlayerId, error, currentGame, send, onServerMessage, gameState } =
-  useConsoleRoom();
+const {
+  code,
+  players,
+  hostPlayerId,
+  devMode,
+  error,
+  currentGame,
+  send,
+  setDevMode,
+  onServerMessage,
+  gameState,
+} = useConsoleRoom();
 
 // Le journal du mode développeur (#73) remplacera la console du navigateur.
 function logGame(entry: { level: string; message: string }): void {
@@ -38,7 +49,7 @@ const joinUrl = computed(() =>
 </script>
 
 <template>
-  <main class="host">
+  <main class="host" :class="{ dev: devMode }">
     <section class="left">
       <h1>Lobby</h1>
       <template v-if="displayCode">
@@ -57,14 +68,31 @@ const joinUrl = computed(() =>
       <div class="chips">
         <span v-for="p in players" :key="p.playerId" class="chip">
           {{ p.nickname }}<span v-if="p.playerId === hostPlayerId"> (hôte)</span>
+          <span v-if="p.simulated" class="badge">Simulée</span>
         </span>
       </div>
+
+      <h2>Réglages</h2>
+      <label class="setting" for="dev-mode-setting">
+        <input
+          id="dev-mode-setting"
+          type="checkbox"
+          :checked="devMode"
+          @change="setDevMode(($event.target as HTMLInputElement).checked)"
+        />
+        Mode développeur
+      </label>
     </section>
 
     <section class="right">
       <h2>Messages</h2>
       <MessageList :messages="messages" big />
     </section>
+
+    <!-- Le simulateur reste visible pendant la partie : colonne fixe à droite, au-dessus du jeu. -->
+    <aside v-if="devMode" class="dev-aside">
+      <DevPanel :code="code" />
+    </aside>
 
     <GameFrame
       v-if="currentGame"
@@ -133,6 +161,46 @@ h2 {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: center;
+}
+.badge {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #ffb347;
+  color: #1a1a1a;
+  font-size: 12px;
+  font-weight: bold;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.setting input {
+  width: 24px;
+  height: 24px;
+}
+.right {
+  overflow-y: auto;
+}
+.host.dev {
+  padding-right: 356px;
+}
+.dev-aside {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 340px;
+  padding: 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #14182c;
+}
+.host.dev :deep(.game-frame) {
+  width: calc(100% - 340px);
 }
 .chip {
   background: #23294a;
