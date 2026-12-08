@@ -1,6 +1,14 @@
 import type { Ack, GameState, ServerMessage } from '@capslock/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GameBridge, type GameBridgeHooks } from './game-bridge';
+import {
+  CONSOLE_REQUEST_TIMEOUT_MS,
+  FLOOD_REASON,
+  FLOOD_STOP_SECONDS,
+  GAME_MESSAGES_PER_SECOND,
+  GameBridge,
+  INCOMPATIBLE_REASON,
+  type GameBridgeHooks,
+} from './game-bridge';
 import { DEFAULT_ACCESSIBILITY } from './game-state';
 
 const player = {
@@ -54,8 +62,11 @@ function setup(answer: Ack<unknown> = { ok: true, data: {} }): Omit<Setup, 'port
   const hooks = {
     send: vi.fn(async () => answer),
     state: () => state,
+    onConnected: vi.fn(),
+    onPong: vi.fn(),
     onReady: vi.fn(),
     onLog: vi.fn(),
+    onFailure: vi.fn(),
   };
   const bridge = new GameBridge({ contentWindow: game as unknown as Window }, host, hooks);
   bridge.start();
@@ -114,7 +125,8 @@ describe('poignée de main', () => {
       { type: 'sdk:incompatible', payload: { supported: [1] } },
       '*',
     );
-    expect(hooks.send).toHaveBeenCalledWith('game:crashed', { reason: expect.any(String) });
+    expect(hooks.onFailure).toHaveBeenCalledWith(INCOMPATIBLE_REASON);
+    expect(hooks.onConnected).not.toHaveBeenCalled();
     expect(bridge.connected).toBe(false);
   });
 
@@ -124,8 +136,11 @@ describe('poignée de main', () => {
     const bridge = new GameBridge({ contentWindow: null }, host, {
       send,
       state: () => state,
+      onConnected: vi.fn(),
+      onPong: vi.fn(),
       onReady: vi.fn(),
       onLog: vi.fn(),
+      onFailure: vi.fn(),
     });
     bridge.start();
     say(host, hello, null);
@@ -198,7 +213,6 @@ describe('messages du jeu', () => {
     ['turn:set', 'game:turn', { playerId: 'p1' }],
     ['match:pause', 'game:pause', {}],
     ['match:resume', 'game:resume', {}],
-    ['match:crashed', 'game:crashed', { reason: 'boum' }],
   ])('relaie l’événement %s vers %s', async (type, serverType, payload) => {
     const { port, hooks } = await connected();
     port.postMessage({ type, payload });
@@ -224,8 +238,86 @@ describe('messages du jeu', () => {
     port.postMessage({ type: 'sdk:log', payload: { level: 'error', message: 'oups' } });
     port.postMessage({ type: 'match:ready', payload: {} });
     await vi.waitFor(() => expect(hooks.onReady).toHaveBeenCalledOnce());
+    expect(hooks.onPong).toHaveBeenCalledOnce();
     expect(hooks.onLog).toHaveBeenCalledWith({ level: 'error', message: 'oups' });
+    expect(hooks.onFailure).not.toHaveBeenCalled();
     expect(hooks.send).not.toHaveBeenCalled();
+  });
+
+  it('signale match:crashed sans le relayer', async () => {
+    const { port, hooks } = await connected();
+    port.postMessage({ type: 'match:crashed', payload: { reason: 'boum' } });
+    await vi.waitFor(() => expect(hooks.onFailure).toHaveBeenCalledWith('boum'));
+    expect(hooks.send).not.toHaveBeenCalled();
+  });
+
+  it('envoie sdk:ping', async () => {
+    const { bridge, next, hooks } = await connected();
+    expect(hooks.onConnected).toHaveBeenCalledOnce();
+    bridge.ping();
+    expect(await next()).toEqual({ type: 'sdk:ping', payload: {} });
+  });
+});
+
+describe('limite de débit', () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function flood(port: MessagePort, count: number) {
+    for (let i = 0; i < count; i++) port.postMessage({ type: 'sdk:pong', payload: {} });
+  }
+
+  it('ignore les messages en trop et le signale une fois par seconde', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const { port, hooks, received } = await connected();
+    await flood(port, GAME_MESSAGES_PER_SECOND + 20);
+    await vi.waitFor(() => expect(received).toHaveLength(1));
+    expect(received[0]).toMatchObject({ type: 'sdk:error', payload: { code: 'rate-limited' } });
+    expect(hooks.onPong).toHaveBeenCalledTimes(GAME_MESSAGES_PER_SECOND);
+    expect(hooks.onFailure).not.toHaveBeenCalled();
+  });
+
+  it(`arrête un jeu qui inonde le canal pendant ${FLOOD_STOP_SECONDS} s`, async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const { port, hooks, received } = await connected();
+    for (let second = 0; second < FLOOD_STOP_SECONDS; second++) {
+      vi.setSystemTime(second * 1000);
+      await flood(port, GAME_MESSAGES_PER_SECOND + 1);
+      await vi.waitFor(() =>
+        expect(hooks.onPong).toHaveBeenCalledTimes((second + 1) * GAME_MESSAGES_PER_SECOND),
+      );
+      await vi.waitFor(() =>
+        expect(received.length + vi.mocked(hooks.onFailure).mock.calls.length).toBe(second + 1),
+      );
+    }
+    expect(hooks.onFailure).toHaveBeenCalledExactlyOnceWith(FLOOD_REASON);
+    expect(received).toHaveLength(FLOOD_STOP_SECONDS - 1);
+  });
+
+  it('remet le compte à zéro après une seconde calme', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const { port, hooks } = await connected();
+    const seconds = [0, 1, 2, 3, 4, 6, 7];
+    for (const [index, second] of seconds.entries()) {
+      vi.setSystemTime(second * 1000);
+      await flood(port, GAME_MESSAGES_PER_SECOND + 1);
+      await vi.waitFor(() =>
+        expect(hooks.onPong).toHaveBeenCalledTimes((index + 1) * GAME_MESSAGES_PER_SECOND),
+      );
+    }
+    expect(hooks.onFailure).not.toHaveBeenCalled();
+  });
+});
+
+describe('requêtes de la console', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it(`rend une erreur timeout sans réponse du jeu après ${CONSOLE_REQUEST_TIMEOUT_MS} ms`, async () => {
+    const { bridge, next } = await connected();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const pending = bridge.request('player:join', { player });
+    await next();
+    vi.advanceTimersByTime(CONSOLE_REQUEST_TIMEOUT_MS);
+    await expect(pending).resolves.toMatchObject({ ok: false, error: { code: 'timeout' } });
   });
 });
 
