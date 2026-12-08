@@ -1,5 +1,7 @@
 import {
   NICKNAME_MAX_LENGTH,
+  accessibilityOptionsSchema,
+  type AccessibilityOptions,
   NICKNAME_MIN_LENGTH,
   PROTOCOL_VERSION,
   ackSchema,
@@ -12,6 +14,7 @@ import {
   type ServerPayload,
 } from '@capslock/protocol';
 import { computed, ref } from 'vue';
+import { readAccessibility, writeAccessibility } from '../accessibility/accessibility-options';
 import { t } from '../i18n/fr';
 import { isRoomCode, normalizeRoomCode } from './room-code';
 import {
@@ -49,6 +52,8 @@ type Entry = 'ok' | 'refused' | 'no-answer';
 export interface SessionOptions {
   socket: SessionSocket;
   storage: KeyValueStorage;
+  // Stockage durable des préférences (localStorage) : elles restent d'un salon à l'autre.
+  preferences: KeyValueStorage;
   initialCode?: string;
 }
 
@@ -60,7 +65,12 @@ function later<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> 
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function createControllerSession({ socket, storage, initialCode = '' }: SessionOptions) {
+export function createControllerSession({
+  socket,
+  storage,
+  preferences,
+  initialCode = '',
+}: SessionOptions) {
   const phase = ref<SessionPhase>('join');
   const connected = ref(socket.connected);
   const code = ref(normalizeRoomCode(initialCode));
@@ -71,6 +81,7 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
   const layout = ref<Layout | null>(null);
   // Valeurs des composants d'affichage, envoyées par le jeu (message privé).
   const privateValues = ref<Record<string, unknown>>({});
+  const accessibility = ref<AccessibilityOptions>(readAccessibility(preferences));
   const error = ref('');
   const notice = ref('');
   let pongWaiter: (() => void) | null = null;
@@ -113,6 +124,7 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
     phase.value = 'joined';
     error.value = '';
     notice.value = '';
+    sendAccessibility();
     return 'ok';
   }
 
@@ -140,6 +152,23 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
     const payload: ControllerInput =
       data === undefined ? { c: component, k: kind } : { c: component, k: kind, d: data };
     socket.emit('message', { v: PROTOCOL_VERSION, type: 'controller:input', payload });
+  }
+
+  function sendAccessibility(): void {
+    if (!socket.connected || playerId.value === null) return;
+    socket.emit('message', {
+      v: PROTOCOL_VERSION,
+      type: 'player:accessibility',
+      payload: { options: accessibility.value },
+    });
+  }
+
+  function setAccessibility(options: AccessibilityOptions): void {
+    const parsed = accessibilityOptionsSchema.safeParse(options);
+    if (!parsed.success) return;
+    accessibility.value = parsed.data;
+    writeAccessibility(preferences, parsed.data);
+    sendAccessibility();
   }
 
   function reset(message: string): void {
@@ -295,12 +324,14 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
     roomState,
     layout,
     privateValues,
+    accessibility,
     error,
     notice,
     isHost,
     start,
     join,
     sendInput,
+    setAccessibility,
     retry,
     checkConnection,
     stop,
