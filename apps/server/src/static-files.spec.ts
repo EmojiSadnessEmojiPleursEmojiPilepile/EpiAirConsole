@@ -35,7 +35,8 @@ beforeAll(async () => {
     sdk: { screen: join(root, 'sdk-screen'), controller: join(root, 'sdk-controller') },
     games: join(root, 'games'),
   };
-  server = createServer(createStaticHandler(roots));
+  const index = [{ id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } }];
+  server = createServer(createStaticHandler(roots, () => index));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -89,6 +90,17 @@ describe('jeux', () => {
   ])('refuse %s', async (path) => {
     const res = await fetch(base + path);
     expect(res.status).toBe(404);
+  });
+});
+
+describe('liste des jeux', () => {
+  it('sert /games/index.json en JSON', async () => {
+    const res = await fetch(`${base}/games/index.json`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(await res.json()).toEqual([
+      { id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } },
+    ]);
   });
 });
 
