@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import type { PublicPlayer, ServerPayload } from '@capslock/protocol';
+import { computed } from 'vue';
+import PlayerAvatar from '../components/PlayerAvatar.vue';
+import { t } from '../i18n/fr';
+
+const props = defineProps<{
+  players: PublicPlayer[];
+  playerId: string | null;
+  hostPlayerId: string | null;
+  roomState: ServerPayload<'room:state'>['state'];
+}>();
+
+const me = computed(() => props.players.find((p) => p.playerId === props.playerId) ?? null);
+function tags(player: PublicPlayer): string[] {
+  const list: string[] = [];
+  if (player.playerId === props.playerId) list.push(t.lobby.you);
+  if (player.playerId === props.hostPlayerId) list.push(t.lobby.host);
+  if (player.status === 'disconnected') list.push(t.lobby.disconnected);
+  return list;
+}
+
+const status = computed(() => {
+  if (props.roomState === 'in-game') return t.lobby.inGame;
+  if (props.roomState === 'results') return t.lobby.results;
+  return t.lobby.waiting;
+});
+</script>
+
+<template>
+  <main class="page">
+    <h1>{{ t.lobby.title }}</h1>
+
+    <div v-if="me" class="panel me">
+      <PlayerAvatar :color="me.color" />
+      <p class="me-name">{{ me.nickname }}</p>
+    </div>
+    <p v-if="playerId !== null && playerId === hostPlayerId">{{ t.lobby.youAreHost }}</p>
+    <p role="status">{{ status }}</p>
+
+    <section aria-labelledby="players-title">
+      <h2 id="players-title">{{ t.lobby.players(players.length) }}</h2>
+      <ul class="players">
+        <li v-for="player in players" :key="player.playerId" class="player">
+          <PlayerAvatar :color="player.color" />
+          <span>
+            {{ player.nickname }}
+            <span v-if="tags(player).length" class="muted">({{ tags(player).join(', ') }})</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+  </main>
+</template>
+
+<style scoped>
+.me {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.me-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+}
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.player {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+</style>

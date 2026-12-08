@@ -1,0 +1,284 @@
+import {
+  NICKNAME_MAX_LENGTH,
+  NICKNAME_MIN_LENGTH,
+  PROTOCOL_VERSION,
+  ackSchema,
+  parseServerMessage,
+  responses,
+  type Layout,
+  type PublicPlayer,
+  type ServerMessage,
+  type ServerPayload,
+} from '@capslock/protocol';
+import { computed, ref } from 'vue';
+import { t } from '../i18n/fr';
+import { isRoomCode, normalizeRoomCode } from './room-code';
+import {
+  clearSession,
+  readSession,
+  writeSession,
+  type KeyValueStorage,
+  type StoredSession,
+} from './session-storage';
+
+export const SERVER_TIMEOUT_MS = 5000;
+export const PING_TIMEOUT_MS = 3000;
+// Avatar unique pour tous : la couleur du joueur le distingue (décision du 2026-12-08).
+export const AVATAR = { type: 'preset', id: 'square' } as const;
+
+const sessionAckSchema = ackSchema(responses['room:join']);
+const TIMEOUT = Symbol('timeout');
+
+// Partie de la socket Socket.IO utilisée par la session : un faux objet suffit dans les tests.
+export interface SessionSocket {
+  readonly connected: boolean;
+  connect(): unknown;
+  disconnect(): unknown;
+  on(event: string, listener: (...args: never[]) => void): unknown;
+  once(event: string, listener: () => void): unknown;
+  emit(event: string, ...args: unknown[]): unknown;
+  emitWithAck(event: string, ...args: unknown[]): Promise<unknown>;
+}
+
+export type SessionPhase = 'join' | 'joining' | 'resuming' | 'joined' | 'replaced';
+type RoomState = ServerPayload<'room:state'>['state'];
+type Entry = 'ok' | 'refused' | 'no-answer';
+
+export interface SessionOptions {
+  socket: SessionSocket;
+  storage: KeyValueStorage;
+  initialCode?: string;
+}
+
+function later<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<typeof TIMEOUT>((resolve) => {
+    timer = setTimeout(() => resolve(TIMEOUT), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export function createControllerSession({ socket, storage, initialCode = '' }: SessionOptions) {
+  const phase = ref<SessionPhase>('join');
+  const connected = ref(socket.connected);
+  const code = ref(normalizeRoomCode(initialCode));
+  const playerId = ref<string | null>(null);
+  const players = ref<PublicPlayer[]>([]);
+  const hostPlayerId = ref<string | null>(null);
+  const roomState = ref<RoomState>('lobby');
+  const layout = ref<Layout | null>(null);
+  const error = ref('');
+  const notice = ref('');
+  let pongWaiter: (() => void) | null = null;
+
+  const isHost = computed(() => playerId.value !== null && playerId.value === hostPlayerId.value);
+
+  function waitForConnection(): Promise<unknown> {
+    if (socket.connected) return Promise.resolve();
+    const opened = new Promise<void>((resolve) => socket.once('connect', resolve));
+    socket.connect();
+    return later(opened, SERVER_TIMEOUT_MS);
+  }
+
+  async function enter(
+    type: 'room:join' | 'room:resume',
+    payload: { code: string } & Record<string, unknown>,
+  ): Promise<Entry> {
+    const raw = await later(
+      socket.emitWithAck('message', { v: PROTOCOL_VERSION, type, payload }),
+      SERVER_TIMEOUT_MS,
+    );
+    if (raw === TIMEOUT) {
+      error.value = t.notices.noAnswer;
+      return 'no-answer';
+    }
+    const ack = sessionAckSchema.safeParse(raw);
+    if (!ack.success) {
+      error.value = t.notices.unreadable;
+      return 'refused';
+    }
+    if (!ack.data.ok) {
+      error.value = ack.data.error.message;
+      return 'refused';
+    }
+    const { playerId: id, sessionToken, isHost: host } = ack.data.data;
+    playerId.value = id;
+    if (host) hostPlayerId.value = id;
+    code.value = payload.code;
+    writeSession(storage, { code: payload.code, sessionToken });
+    phase.value = 'joined';
+    error.value = '';
+    notice.value = '';
+    return 'ok';
+  }
+
+  async function resume(session: StoredSession): Promise<Entry> {
+    const entry = await enter('room:resume', { ...session });
+    // Sans réponse, la session est gardée : la reconnexion suivante la reprend.
+    if (entry === 'refused') {
+      clearSession(storage);
+      reset(t.notices.sessionLost);
+    } else if (entry === 'no-answer' && phase.value === 'resuming') {
+      phase.value = 'join';
+    }
+    return entry;
+  }
+
+  function reset(message: string): void {
+    playerId.value = null;
+    players.value = [];
+    hostPlayerId.value = null;
+    roomState.value = 'lobby';
+    layout.value = null;
+    phase.value = 'join';
+    notice.value = message;
+  }
+
+  function leaveRoom(message: string): void {
+    clearSession(storage);
+    reset(message);
+  }
+
+  async function join(codeInput: string, nicknameInput: string): Promise<boolean> {
+    const roomCode = normalizeRoomCode(codeInput);
+    const nickname = nicknameInput.trim();
+    code.value = roomCode;
+    notice.value = '';
+    if (!isRoomCode(roomCode)) {
+      error.value = t.join.invalidCode;
+      return false;
+    }
+    if (nickname.length < NICKNAME_MIN_LENGTH || nickname.length > NICKNAME_MAX_LENGTH) {
+      error.value = t.join.invalidNickname;
+      return false;
+    }
+    phase.value = 'joining';
+    if ((await waitForConnection()) === TIMEOUT) {
+      error.value = t.notices.noAnswer;
+      phase.value = 'join';
+      return false;
+    }
+    const stored = readSession(storage);
+    if (stored?.code === roomCode && (await resume(stored)) === 'ok') return true;
+    phase.value = 'joining';
+    const entry = await enter('room:join', {
+      code: roomCode,
+      nickname,
+      avatar: AVATAR,
+      simulated: false,
+    });
+    if (entry !== 'ok') phase.value = 'join';
+    return entry === 'ok';
+  }
+
+  function onMessage(message: ServerMessage): void {
+    switch (message.type) {
+      case 'room:state':
+        players.value = message.payload.players;
+        hostPlayerId.value = message.payload.hostPlayerId;
+        roomState.value = message.payload.state;
+        if (message.payload.state !== 'in-game') layout.value = null;
+        break;
+      case 'controller:layout':
+        layout.value = message.payload.layout;
+        break;
+      case 'room:host-changed':
+        hostPlayerId.value = message.payload.hostPlayerId;
+        break;
+      case 'room:player-left':
+        if (message.payload.playerId === playerId.value) {
+          leaveRoom(message.payload.reason === 'kicked' ? t.notices.kicked : t.notices.expired);
+        }
+        break;
+      case 'room:closed':
+        leaveRoom(t.notices.closed);
+        break;
+      case 'net:pong':
+        pongWaiter?.();
+        break;
+      case 'error':
+        error.value = message.payload.message;
+        break;
+    }
+  }
+
+  socket.on('connect', () => {
+    connected.value = true;
+    const stored = readSession(storage);
+    if (stored && (phase.value === 'resuming' || phase.value === 'joined')) void resume(stored);
+  });
+
+  socket.on('disconnect', (reason: string) => {
+    connected.value = false;
+    // Le serveur coupe l'ancienne socket quand un autre onglet reprend la session.
+    if (reason === 'io server disconnect' && phase.value === 'joined') phase.value = 'replaced';
+  });
+
+  socket.on('message', (raw: unknown) => {
+    const parsed = parseServerMessage(raw);
+    if (parsed.ok) onMessage(parsed.message);
+  });
+
+  function start(): void {
+    const stored = readSession(storage);
+    if (stored && (code.value === '' || stored.code === code.value)) {
+      code.value = stored.code;
+      phase.value = 'resuming';
+    }
+    socket.connect();
+  }
+
+  function retry(): void {
+    if (phase.value !== 'replaced') return;
+    phase.value = 'resuming';
+    socket.connect();
+  }
+
+  // Au retour au premier plan : une socket « connectée » peut être morte après une veille.
+  async function checkConnection(): Promise<void> {
+    if (phase.value === 'replaced') return;
+    if (!socket.connected) {
+      socket.connect();
+      return;
+    }
+    const pong = new Promise<void>((resolve) => {
+      pongWaiter = resolve;
+    });
+    socket.emit('message', {
+      v: PROTOCOL_VERSION,
+      type: 'net:ping',
+      payload: { clientTime: Date.now() },
+    });
+    const answer = await later(pong, PING_TIMEOUT_MS);
+    pongWaiter = null;
+    if (answer === TIMEOUT) {
+      socket.disconnect();
+      socket.connect();
+    }
+  }
+
+  function stop(): void {
+    socket.disconnect();
+  }
+
+  return {
+    phase,
+    connected,
+    code,
+    playerId,
+    players,
+    hostPlayerId,
+    roomState,
+    layout,
+    error,
+    notice,
+    isHost,
+    start,
+    join,
+    retry,
+    checkConnection,
+    stop,
+  };
+}
+
+export type ControllerSession = ReturnType<typeof createControllerSession>;
