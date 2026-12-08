@@ -10,6 +10,7 @@ import type {
 import type { z } from 'zod';
 import { Channel, type ConsoleEvent, type ConsoleRequest } from './channel.ts';
 import type { ErrorReporter } from './error-reporter.ts';
+import { InputState } from './input-state.ts';
 
 type EventPayload<T extends keyof typeof consoleEvents> = z.output<(typeof consoleEvents)[T]>;
 
@@ -21,6 +22,7 @@ export type PrivateUpdate = Omit<z.input<(typeof gameEvents)['player:private']>,
 
 export type SdkEvents = {
   input: [playerId: string, input: PlayerInput];
+  'player-disconnected': [player: PublicPlayer];
   'player-left': [player: PublicPlayer, reason: LeaveReason];
   'host-changed': [player: PublicPlayer | null];
   'accessibility-changed': [playerId: string, options: AccessibilityOptions];
@@ -44,6 +46,8 @@ export class Sdk {
   #onPlayerJoin: JoinHandler | null = null;
   #onPlayerResume: ResumeHandler | null = null;
 
+  readonly input = new InputState();
+
   readonly players = {
     list: (): PublicPlayer[] => this.#state.players.map((player) => ({ ...player })),
   };
@@ -58,7 +62,10 @@ export class Sdk {
 
   readonly controllers = {
     set: async (layout: Layout, options: { to?: string[] } = {}): Promise<void> => {
-      await this.#channel.request('controller:set', { target: options.to ?? 'all', layout });
+      const target = options.to ?? 'all';
+      await this.#channel.request('controller:set', { target, layout });
+      const changed = target === 'all' ? this.#state.players.map((p) => p.playerId) : target;
+      for (const playerId of changed) this.input.reset(playerId);
     },
   };
 
@@ -135,11 +142,20 @@ export class Sdk {
         return this.#channel.emit('sdk:pong', {});
       case 'player:input': {
         const { playerId, ...input } = event.payload;
+        this.input.push(playerId, input);
         return this.#fire('input', playerId, input);
+      }
+      case 'player:disconnected': {
+        this.input.reset(event.payload.playerId);
+        const player = this.#findPlayer(event.payload.playerId);
+        if (!player) return;
+        player.status = 'disconnected';
+        return this.#fire('player-disconnected', { ...player });
       }
       case 'player:left': {
         const player = this.#findPlayer(event.payload.playerId);
         if (!player) return;
+        this.input.reset(player.playerId);
         this.#state.players = this.#state.players.filter((p) => p !== player);
         delete this.#state.accessibility.players[player.playerId];
         return this.#fire('player-left', { ...player }, event.payload.reason);
@@ -155,8 +171,10 @@ export class Sdk {
           ...event.payload.options,
         });
       case 'match:paused':
+        this.input.setPaused(true);
         return this.#fire('paused');
       case 'match:resumed':
+        this.input.setPaused(false);
         return this.#fire('resumed');
       case 'sdk:error':
         return this.#fire('error', event.payload);
@@ -166,6 +184,8 @@ export class Sdk {
   // Sans gestionnaire du jeu (ADR-0019) : le joueur est accepté et garde sa manette actuelle.
   async #onRequest(request: ConsoleRequest): Promise<JoinAnswer | ResumeAnswer> {
     const { player } = request.payload;
+    // Le joueur revient ou arrive : son état d'entrée repart de zéro.
+    this.input.reset(player.playerId);
     if (request.type === 'player:resume') {
       this.#remember(player);
       return this.#onPlayerResume ? await this.#onPlayerResume({ ...player }) : {};
