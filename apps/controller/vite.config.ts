@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
@@ -14,6 +15,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue()],
     base: '/controller/',
+    test: { environment: 'jsdom' },
     envDir: repoRoot,
     server: {
       host: true,
