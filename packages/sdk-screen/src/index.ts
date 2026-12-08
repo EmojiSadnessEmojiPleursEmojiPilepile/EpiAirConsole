@@ -3,6 +3,16 @@ import { z } from 'zod';
 import { ErrorReporter } from './error-reporter.ts';
 import { SdkError } from './errors.ts';
 import { Sdk } from './sdk.ts';
+export type {
+  ButtonState,
+  Direction,
+  DpadState,
+  InputState,
+  JoystickState,
+  PlayerInputView,
+  TiltState,
+  TouchpadState,
+} from './input-state.ts';
 
 export { REQUEST_TIMEOUT_MS } from './channel.ts';
 export { SdkError } from './errors.ts';

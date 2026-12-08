@@ -69,6 +69,7 @@ export const consoleEvents = {
     message: z.string().max(500),
   }),
   'player:input': serverMessages['game:input'],
+  'player:disconnected': serverMessages['room:player-disconnected'],
   'player:left': serverMessages['room:player-left'],
   'room:host-changed': serverMessages['room:host-changed'],
   'accessibility:changed': serverMessages['room:accessibility'],

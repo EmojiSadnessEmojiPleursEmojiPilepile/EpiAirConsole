@@ -203,3 +203,68 @@ describe('événements du jeu', () => {
     expect(await fake.next()).toEqual(expected);
   });
 });
+
+describe('entrées par état', () => {
+  async function hold(playerId: string) {
+    fake.send({ type: 'player:input', payload: { playerId, c: 'jump', k: 'down', t: 1 } });
+    await vi.waitFor(() => {
+      sdk.input.update();
+      expect(sdk.input.get(playerId).button('jump').held).toBe(true);
+    });
+  }
+
+  function held(playerId: string): boolean {
+    sdk.input.update();
+    return sdk.input.get(playerId).button('jump').held;
+  }
+
+  it('player-disconnected remet l’état à zéro et marque le joueur', async () => {
+    const onDisconnected = vi.fn();
+    sdk.on('player-disconnected', onDisconnected);
+    await hold('p2');
+    fake.send({ type: 'player:disconnected', payload: { playerId: 'p2' } });
+    fake.send({ type: 'player:disconnected', payload: { playerId: 'inconnu' } });
+    await vi.waitFor(() =>
+      expect(onDisconnected).toHaveBeenCalledWith({ ...max, status: 'disconnected' }),
+    );
+    expect(onDisconnected).toHaveBeenCalledOnce();
+    expect(held('p2')).toBe(false);
+    expect(sdk.players.list()[1]?.status).toBe('disconnected');
+  });
+
+  it('remet l’état à zéro au départ du joueur', async () => {
+    await hold('p2');
+    fake.send({ type: 'player:left', payload: { playerId: 'p2', reason: 'left' } });
+    await vi.waitFor(() => expect(held('p2')).toBe(false));
+  });
+
+  it('remet l’état à zéro au retour du joueur', async () => {
+    await hold('p2');
+    fake.send({ id: 0, type: 'player:resume', payload: { player: max } });
+    await fake.next();
+    expect(held('p2')).toBe(false);
+  });
+
+  it('remet l’état à zéro pendant la pause', async () => {
+    await hold('p1');
+    fake.send({ type: 'match:paused', payload: {} });
+    fake.send({ type: 'player:input', payload: { playerId: 'p1', c: 'jump', k: 'down', t: 2 } });
+    fake.send({ type: 'match:resumed', payload: {} });
+    await vi.waitFor(() => expect(held('p1')).toBe(false));
+    await hold('p1');
+  });
+
+  it('remet l’état à zéro au changement de manette', async () => {
+    await hold('p1');
+    await hold('p2');
+    const some = sdk.controllers.set(layout, { to: ['p2'] });
+    fake.send({ re: ((await fake.next()) as { id: number }).id, ok: true, data: {} });
+    await some;
+    expect(held('p2')).toBe(false);
+    expect(held('p1')).toBe(true);
+    const all = sdk.controllers.set(layout);
+    fake.send({ re: ((await fake.next()) as { id: number }).id, ok: true, data: {} });
+    await all;
+    expect(held('p1')).toBe(false);
+  });
+});

@@ -128,6 +128,7 @@ const sdk = await connect()                     // Poignée de main (section 7.1
 
 // État du salon, gardé en cache par le SDK : lectures synchrones
 sdk.players.list()                              // Joueurs : id, pseudo, avatar, couleur
+sdk.on('player-disconnected', (player) => {}) // Coupure : la manette peut revenir
 sdk.on('player-left', (player) => {})
 sdk.on('host-changed', (player) => {})
 sdk.accessibility.get(playerId)                 // Options d'un joueur
@@ -264,6 +265,7 @@ sequenceDiagram
 | `player:input` | Événement | `{ playerId, c, k, d, t }` | `game:input` |
 | `player:join` | Requête | `{ player }`, réponse `{ accept, layout }` | `room:player-joined` pendant une partie |
 | `player:resume` | Requête | `{ player }`, réponse `{ layout }` | `room:player-resumed` pendant une partie |
+| `player:disconnected` | Événement | `{ playerId }` | `room:player-disconnected` |
 | `player:left` | Événement | `{ playerId, reason }` | `room:player-left` |
 | `room:host-changed` | Événement | `{ hostPlayerId }` | `room:host-changed` |
 | `accessibility:changed` | Événement | `{ playerId, options }` | `room:accessibility` |

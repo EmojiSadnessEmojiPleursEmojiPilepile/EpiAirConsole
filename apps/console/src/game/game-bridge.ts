@@ -95,6 +95,8 @@ export class GameBridge {
     switch (message.type) {
       case 'game:input':
         return this.#emit('player:input', message.payload);
+      case 'room:player-disconnected':
+        return this.#emit('player:disconnected', message.payload);
       case 'room:player-left':
         return this.#emit('player:left', message.payload);
       case 'room:host-changed':
