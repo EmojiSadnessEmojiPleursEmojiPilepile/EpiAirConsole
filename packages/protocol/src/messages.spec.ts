@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ACCESSIBILITY_OPTIONS, accessibilityOptionsSchema } from './common.ts';
 import {
   clientMessages,
   responses,
@@ -205,5 +206,18 @@ describe('disposition de manette', () => {
       layout: { ...layout, components: [component] },
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("options d'accessibilité par défaut", () => {
+  it('respectent le schéma et désactivent tout', () => {
+    expect(accessibilityOptionsSchema.parse(DEFAULT_ACCESSIBILITY_OPTIONS)).toEqual({
+      colorblindMode: 'none',
+      textSize: 'normal',
+      slowMode: false,
+      soundCaptions: false,
+      noFlashing: false,
+      noVibration: false,
+    });
   });
 });
