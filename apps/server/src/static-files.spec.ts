@@ -25,10 +25,13 @@ beforeAll(async () => {
   await put('games/demo/dist/index.html', '<p>demo</p>');
   await put('games/demo/dist/assets/main.js', 'import "/sdk/v1/sdk-screen.js";');
   await put('games/demo/manifest.json', '{}');
+  await put('controller/index.html', '<p>manette</p>');
+  await put('controller/assets/pad.js', 'console.log("pad")');
   await put('secret.txt', 'secret');
 
   const roots: StaticRoots = {
     console: join(root, 'console'),
+    controller: join(root, 'controller'),
     sdk: { screen: join(root, 'sdk-screen'), controller: join(root, 'sdk-controller') },
     games: join(root, 'games'),
   };
@@ -101,5 +104,31 @@ describe('console', () => {
   it('refuse une adresse illisible ou hors du dossier', async () => {
     expect((await fetch(`${base}/%E0%A4%A`)).status).toBe(400);
     expect((await fetch(`${base}/..%2fsecret.txt`)).status).toBe(404);
+  });
+});
+
+describe('manette', () => {
+  it('sert la page et les fichiers de la manette à /controller/', async () => {
+    const page = await fetch(`${base}/controller/?room=12345678`);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toBe('<p>manette</p>');
+    const asset = await fetch(`${base}/controller/assets/pad.js`);
+    expect(asset.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(asset.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('renvoie la page de la manette pour une route inconnue', async () => {
+    const route = await fetch(`${base}/controller/salon/42`);
+    expect(await route.text()).toBe('<p>manette</p>');
+  });
+
+  it('ajoute la barre finale à /controller en gardant les paramètres', async () => {
+    const res = await fetch(`${base}/controller?room=12345678&sim=2`, { redirect: 'manual' });
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/controller/?room=12345678&sim=2');
+  });
+
+  it('refuse une adresse hors du dossier de la manette', async () => {
+    expect((await fetch(`${base}/controller/..%2fsecret.txt`)).status).toBe(404);
   });
 });
