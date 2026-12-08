@@ -355,6 +355,8 @@ La console sert le SDK ([ADR-0021](../adr/ADR-0021-sdk-distribution.md)). Il n'y
 
 Le dépôt modèle contient : le manifeste, le fichier de crédits, une configuration Vite avec un proxy (`/sdk/` vers la console choisie), le script des types et la GitHub Action de release.
 
+Le dépôt modèle a `zod` en dépendance de développement : les types du SDK importent ceux de Zod.
+
 ### 11.3 Importer le jeu
 1. Coller le lien du dépôt sur l'écran de la console ou sur la manette de l'hôte. Aucun autre joueur ne peut importer un jeu.
 2. Le serveur télécharge l'archive de la release et la vérifie : taille, chemins, liens symboliques, extensions, manifeste, version du protocole, crédits.
