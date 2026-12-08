@@ -5,6 +5,7 @@ import {
   ackSchema,
   parseServerMessage,
   responses,
+  type ClientPayload,
   type Layout,
   type PublicPlayer,
   type ServerMessage,
@@ -42,6 +43,7 @@ export interface SessionSocket {
 
 export type SessionPhase = 'join' | 'joining' | 'resuming' | 'joined' | 'replaced';
 type RoomState = ServerPayload<'room:state'>['state'];
+export type ControllerInput = ClientPayload<'controller:input'>;
 type Entry = 'ok' | 'refused' | 'no-answer';
 
 export interface SessionOptions {
@@ -67,6 +69,8 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
   const hostPlayerId = ref<string | null>(null);
   const roomState = ref<RoomState>('lobby');
   const layout = ref<Layout | null>(null);
+  // Valeurs des composants d'affichage, envoyées par le jeu (message privé).
+  const privateValues = ref<Record<string, unknown>>({});
   const error = ref('');
   const notice = ref('');
   let pongWaiter: (() => void) | null = null;
@@ -124,12 +128,26 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
     return entry;
   }
 
+  // Une nouvelle disposition repart à vide : le jeu renvoie ses messages privés (resynchronisation).
+  function setLayout(next: Layout | null): void {
+    layout.value = next;
+    privateValues.value = {};
+  }
+
+  // Format court { c, k, d } : un message par changement d'état, sans accusé de réception.
+  function sendInput(component: string, kind: ControllerInput['k'], data?: unknown): void {
+    if (!socket.connected || layout.value === null) return;
+    const payload: ControllerInput =
+      data === undefined ? { c: component, k: kind } : { c: component, k: kind, d: data };
+    socket.emit('message', { v: PROTOCOL_VERSION, type: 'controller:input', payload });
+  }
+
   function reset(message: string): void {
     playerId.value = null;
     players.value = [];
     hostPlayerId.value = null;
     roomState.value = 'lobby';
-    layout.value = null;
+    setLayout(null);
     phase.value = 'join';
     notice.value = message;
   }
@@ -177,10 +195,16 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
         players.value = message.payload.players;
         hostPlayerId.value = message.payload.hostPlayerId;
         roomState.value = message.payload.state;
-        if (message.payload.state !== 'in-game') layout.value = null;
+        if (message.payload.state !== 'in-game') setLayout(null);
         break;
       case 'controller:layout':
-        layout.value = message.payload.layout;
+        setLayout(message.payload.layout);
+        break;
+      case 'controller:private':
+        privateValues.value = {
+          ...privateValues.value,
+          [message.payload.component]: message.payload.value,
+        };
         break;
       case 'room:host-changed':
         hostPlayerId.value = message.payload.hostPlayerId;
@@ -270,11 +294,13 @@ export function createControllerSession({ socket, storage, initialCode = '' }: S
     hostPlayerId,
     roomState,
     layout,
+    privateValues,
     error,
     notice,
     isHost,
     start,
     join,
+    sendInput,
     retry,
     checkConnection,
     stop,
