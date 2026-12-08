@@ -2,9 +2,8 @@
 import type { Component } from '@capslock/protocol';
 import { computed } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { ARROW_POINTS, KEY_DIRECTIONS, type Direction } from './directions';
 import PressButton from './PressButton.vue';
-
-type Direction = 'up' | 'down' | 'left' | 'right';
 
 const props = defineProps<{ component: Extract<Component, { kind: 'dpad' }> }>();
 const emit = defineEmits<{ input: [kind: 'down' | 'up', direction: Direction] }>();
@@ -14,26 +13,13 @@ const AXES: Record<'horizontal' | 'vertical' | 'both', Direction[]> = {
   vertical: ['up', 'down'],
   both: ['up', 'left', 'right', 'down'],
 };
-const KEYS: Record<string, Direction> = {
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-};
-// Triangle pointé vers la direction, dans un carré de 24 × 24.
-const ARROWS: Record<Direction, string> = {
-  up: '12,4 21,19 3,19',
-  down: '3,5 21,5 12,20',
-  left: '4,12 19,3 19,21',
-  right: '5,3 20,12 5,21',
-};
 
 const directions = computed(() => AXES[props.component.axes]);
 const heldKeys = new Set<Direction>();
 
 // Les flèches du clavier jouent la croix entière, quel que soit le bouton qui a le focus.
 function onKeyDown(event: KeyboardEvent): void {
-  const direction = KEYS[event.key];
+  const direction = KEY_DIRECTIONS[event.key];
   if (!direction || !directions.value.includes(direction)) return;
   event.preventDefault();
   if (heldKeys.has(direction)) return;
@@ -42,7 +28,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
-  const direction = KEYS[event.key];
+  const direction = KEY_DIRECTIONS[event.key];
   if (!direction || !heldKeys.delete(direction)) return;
   event.preventDefault();
   emit('input', 'up', direction);
@@ -67,7 +53,7 @@ function onKeyUp(event: KeyboardEvent): void {
       @release="emit('input', 'up', direction)"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <polygon :points="ARROWS[direction]" />
+        <polygon :points="ARROW_POINTS[direction]" />
       </svg>
     </PressButton>
   </div>

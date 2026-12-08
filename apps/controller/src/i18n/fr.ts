@@ -36,6 +36,18 @@ export const fr = {
     choiceSubmit: 'Valider',
     textSubmit: 'Envoyer',
     noCards: 'Aucune carte.',
+    swipe: {
+      up: 'Glisser vers le haut',
+      down: 'Glisser vers le bas',
+      left: 'Glisser vers la gauche',
+      right: 'Glisser vers la droite',
+    },
+    tap: 'Toucher au centre',
+    gestures: 'Gestes',
+    drawingArea: 'Zone de dessin',
+    drawingDescription: 'Description du dessin (facultative)',
+    drawingSubmit: 'Valider le dessin',
+    drawingClear: 'Effacer',
     unavailable: (kind: string) => `Composant « ${kind} » bientôt disponible.`,
   },
   accessibility: {

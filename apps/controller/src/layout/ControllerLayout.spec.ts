@@ -13,6 +13,7 @@ const layout: Layout = {
     { id: 'jump', kind: 'button', area: 'right', label: label('Sauter') },
     { id: 'info', kind: 'status', area: 'top', label: label('Annonce') },
     { id: 'aim', kind: 'joystick', area: 'center', label: label('Viser') },
+    { id: 'lean', kind: 'tilt', area: 'bottom', label: label('Pencher') },
   ],
 };
 
@@ -55,6 +56,6 @@ describe('disposition de la manette', () => {
   });
 
   it('signale un composant pas encore disponible', () => {
-    expect(setup().get('[data-component="aim"]').text()).toContain('joystick');
+    expect(setup().get('[data-component="lean"]').text()).toContain('tilt');
   });
 });
