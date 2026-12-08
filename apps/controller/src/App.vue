@@ -2,11 +2,11 @@
 import { io } from 'socket.io-client';
 import { onMounted, onUnmounted } from 'vue';
 import ConnectionStatus from './components/ConnectionStatus.vue';
+import ControllerLayout from './layout/ControllerLayout.vue';
 import { t } from './i18n/fr';
 import { createControllerSession } from './session/controller-session';
 import { roomFromUrl } from './session/room-code';
 import JoinView from './views/JoinView.vue';
-import LayoutView from './views/LayoutView.vue';
 import LobbyView from './views/LobbyView.vue';
 
 const session = createControllerSession({
@@ -16,7 +16,7 @@ const session = createControllerSession({
 });
 const { phase, connected, code, error, notice, players, playerId, hostPlayerId, roomState } =
   session;
-const { layout } = session;
+const { layout, privateValues } = session;
 
 function onVisibilityChange(): void {
   if (document.visibilityState === 'visible') void session.checkConnection();
@@ -45,9 +45,11 @@ onUnmounted(() => {
     <button class="button" type="button" @click="session.retry()">{{ t.replaced.retry }}</button>
   </main>
 
-  <LayoutView
+  <ControllerLayout
     v-else-if="phase === 'joined' && layout && roomState === 'in-game'"
     :layout="layout"
+    :private-values="privateValues"
+    @input="session.sendInput"
   />
 
   <LobbyView
