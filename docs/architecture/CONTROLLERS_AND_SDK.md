@@ -300,9 +300,9 @@ stateDiagram-v2
   Playing --> Paused: pause
   Paused --> Playing: reprise
   Playing --> Results: sdk.match.end()
-  Playing --> Lobby: jeu bloqué ou arrêt demandé par le jeu
+  Playing --> Lobby: jeu bloqué, arrêt demandé par le jeu ou par l'hôte
   Results --> Loading: rejouer
-  Results --> Lobby: changer de jeu
+  Results --> Lobby: changer de jeu ou retour au lobby
 ```
 
 ## 9. Ajouter un composant de manette
