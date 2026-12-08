@@ -31,6 +31,8 @@ type Confirmation = { action: 'room:kick' | 'room:transfer-host'; player: Public
 const id = useId();
 const title = useTemplateRef<HTMLHeadingElement>('title');
 const confirmButton = useTemplateRef<HTMLButtonElement[]>('confirmButton');
+const confirmQuitButton = useTemplateRef<HTMLButtonElement>('confirmQuitButton');
+const confirmingQuit = ref(false);
 const games = ref<GameIndexEntry[] | null | 'loading'>('loading');
 const confirming = ref<Confirmation | null>(null);
 const message = ref('');
@@ -56,6 +58,17 @@ async function confirm(): Promise<void> {
   if (!current) return;
   confirming.value = null;
   await send(current.action, { playerId: current.player.playerId });
+}
+
+async function askQuit(): Promise<void> {
+  confirmingQuit.value = true;
+  await nextTick();
+  confirmQuitButton.value?.focus();
+}
+
+async function confirmQuit(): Promise<void> {
+  confirmingQuit.value = false;
+  await send('game:quit', {});
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -99,6 +112,14 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
       <button v-else class="button" type="button" @click="send('game:launch', {})">
         {{ roomState === 'results' ? t.host.replay : t.host.launch }}
       </button>
+      <button
+        v-if="roomState === 'results'"
+        class="button secondary"
+        type="button"
+        @click="send('game:quit', {})"
+      >
+        {{ t.host.backToLobby }}
+      </button>
     </section>
 
     <section v-else :aria-labelledby="`${id}-match`">
@@ -108,6 +129,18 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
       </button>
       <button v-else class="button" type="button" @click="send('game:pause', {})">
         {{ t.host.pause }}
+      </button>
+      <div v-if="confirmingQuit" class="actions">
+        <p class="full">{{ t.host.confirmQuit }}</p>
+        <button ref="confirmQuitButton" class="button danger" type="button" @click="confirmQuit">
+          {{ t.host.confirm }}
+        </button>
+        <button class="button secondary" type="button" @click="confirmingQuit = false">
+          {{ t.host.cancel }}
+        </button>
+      </div>
+      <button v-else class="button danger" type="button" @click="askQuit">
+        {{ t.host.quit }}
       </button>
     </section>
 
