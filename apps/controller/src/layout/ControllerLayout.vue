@@ -75,10 +75,9 @@ function columnName(column: number | null): string {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  overflow-y: auto;
+  min-height: 100%;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
   overscroll-behavior: none;
   touch-action: manipulation;
 }

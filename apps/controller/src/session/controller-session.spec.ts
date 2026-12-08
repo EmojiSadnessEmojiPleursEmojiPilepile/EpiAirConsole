@@ -1,3 +1,4 @@
+import { DEFAULT_ACCESSIBILITY_OPTIONS } from '@capslock/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../i18n/fr';
 import {
@@ -6,6 +7,7 @@ import {
   SERVER_TIMEOUT_MS,
   createControllerSession,
 } from './controller-session';
+import { ACCESSIBILITY_STORAGE_KEY } from '../accessibility/accessibility-options';
 import { FakeSocket, MemoryStorage } from './fake-socket';
 import { SESSION_STORAGE_KEY, readSession, writeSession } from './session-storage';
 
@@ -33,14 +35,16 @@ function roomState(state: 'lobby' | 'in-game' | 'results') {
 
 let socket: FakeSocket;
 let storage: MemoryStorage;
+let preferences: MemoryStorage;
 
 function setup(initialCode = '') {
-  return createControllerSession({ socket, storage, initialCode });
+  return createControllerSession({ socket, storage, preferences, initialCode });
 }
 
 beforeEach(() => {
   socket = new FakeSocket();
   storage = new MemoryStorage();
+  preferences = new MemoryStorage();
 });
 
 afterEach(() => {
@@ -66,6 +70,11 @@ describe('rejoindre un salon', () => {
         v: 1,
         type: 'room:join',
         payload: { code: CODE, nickname: 'Zoé', avatar: AVATAR, simulated: false },
+      },
+      {
+        v: 1,
+        type: 'player:accessibility',
+        payload: { options: DEFAULT_ACCESSIBILITY_OPTIONS },
       },
     ]);
     expect(readSession(storage)).toEqual({ code: CODE, sessionToken: 'token-1' });
@@ -134,7 +143,7 @@ describe('rejoindre un salon', () => {
     socket.connect();
     const session = setup();
     expect(await session.join(CODE, 'Zoé')).toBe(true);
-    expect(socket.sent.map((m) => m.type)).toEqual(['room:resume']);
+    expect(socket.sent.map((m) => m.type)).toEqual(['room:resume', 'player:accessibility']);
   });
 
   it('rejoint de nouveau quand la session gardée a expiré', async () => {
@@ -146,7 +155,11 @@ describe('rejoindre un salon', () => {
     socket.connect();
     const session = setup();
     expect(await session.join(CODE, 'Zoé')).toBe(true);
-    expect(socket.sent.map((m) => m.type)).toEqual(['room:resume', 'room:join']);
+    expect(socket.sent.map((m) => m.type)).toEqual([
+      'room:resume',
+      'room:join',
+      'player:accessibility',
+    ]);
     expect(readSession(storage)?.sessionToken).toBe('token-1');
   });
 });
@@ -215,9 +228,10 @@ describe('reprise de la session', () => {
     socket.drop('io server disconnect');
     expect(session.phase.value).toBe('replaced');
 
+    socket.sent = [];
     session.retry();
     await vi.waitFor(() => expect(session.phase.value).toBe('joined'));
-    expect(socket.sent.at(-1)?.type).toBe('room:resume');
+    expect(socket.sent[0]?.type).toBe('room:resume');
   });
 
   it('ne fait rien quand on demande de reprendre une manette active', () => {
@@ -397,5 +411,51 @@ describe('entrées et messages privés', () => {
     socket.receive('controller:private', { component: 'info', value: 'À toi' });
     socket.receive('controller:layout', { layout });
     expect(session.privateValues.value).toEqual({});
+  });
+});
+
+describe("options d'accessibilité", () => {
+  const options = {
+    ...DEFAULT_ACCESSIBILITY_OPTIONS,
+    textSize: 'large',
+    noVibration: true,
+  } as const;
+
+  it('reprend les options gardées dans les préférences', () => {
+    preferences.setItem(ACCESSIBILITY_STORAGE_KEY, JSON.stringify(options));
+    expect(setup().accessibility.value).toEqual(options);
+  });
+
+  it('garde et envoie les options à chaque changement', async () => {
+    socket.answer = () => joined;
+    const session = setup();
+    await session.join(CODE, 'Zoé');
+    socket.sent = [];
+    session.setAccessibility(options);
+    expect(socket.sent).toEqual([{ v: 1, type: 'player:accessibility', payload: { options } }]);
+    expect(JSON.parse(preferences.getItem(ACCESSIBILITY_STORAGE_KEY)!)).toEqual(options);
+  });
+
+  it("garde les options sans les envoyer hors d'un salon", () => {
+    const session = setup();
+    session.setAccessibility(options);
+    expect(socket.sent).toEqual([]);
+    expect(session.accessibility.value).toEqual(options);
+  });
+
+  it('refuse des options invalides', () => {
+    const session = setup();
+    session.setAccessibility({ ...options, textSize: 'huge' } as never);
+    expect(session.accessibility.value).toEqual(DEFAULT_ACCESSIBILITY_OPTIONS);
+  });
+
+  it('renvoie les options gardées après room:resume', async () => {
+    preferences.setItem(ACCESSIBILITY_STORAGE_KEY, JSON.stringify(options));
+    writeSession(storage, { code: CODE, sessionToken: 'token-1' });
+    socket.answer = () => joined;
+    const session = setup(CODE);
+    session.start();
+    await vi.waitFor(() => expect(session.phase.value).toBe('joined'));
+    expect(socket.sent[1]).toEqual({ v: 1, type: 'player:accessibility', payload: { options } });
   });
 });
