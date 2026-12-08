@@ -281,6 +281,7 @@ Valeurs proposées, à ajuster après les tests :
 | Réponse du jeu à `player:resume` | 2 s | Le joueur garde sa dernière manette. |
 | `match:ready` après le chargement | 30 s | Retour au salon. |
 | Battement de cœur | `sdk:ping` toutes les 2 s ; arrêt après 6 s sans `sdk:pong` | Retour au salon, sans perdre les joueurs. |
+| Débit des messages du jeu | 100 messages par seconde ; arrêt après 6 s de suite au-dessus | Les messages en trop sont ignorés et signalés par `sdk:error`. |
 
 - Pendant le chargement, la console garde les `player:join` en attente jusqu'à `match:ready`.
 - La console limite le débit des messages du jeu. Les messages en trop sont ignorés et signalés par `sdk:error`. Un jeu qui inonde le canal pendant 6 s est traité comme bloqué.
