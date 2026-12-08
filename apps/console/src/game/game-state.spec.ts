@@ -30,6 +30,18 @@ describe('buildGameState', () => {
       assetsUrl: ASSETS_URL,
     });
   });
+
+  it('rend un état que postMessage peut copier, même avec des objets réactifs', () => {
+    const reactive = new Proxy({ ...player, avatar: new Proxy({ ...player.avatar }, {}) }, {});
+    const state = buildGameState({
+      players: [reactive],
+      hostPlayerId: null,
+      locale: 'fr',
+      accessibility: {},
+    });
+    expect(() => structuredClone(state)).not.toThrow();
+    expect(state.players[0]).toEqual(player);
+  });
 });
 
 describe('toAck', () => {
