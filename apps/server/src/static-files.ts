@@ -5,11 +5,14 @@ import { isSupportedGameProtocol } from '@capslock/protocol';
 
 export type StaticRoots = {
   console: string;
+  controller: string;
   sdk: { screen: string; controller: string };
   games: string;
 };
 
-type Target = { file: string; kind: 'sdk' | 'game' | 'console' };
+// Applications monopages : une route inconnue renvoie leur page d'accueil.
+type AppKind = 'console' | 'controller';
+type Target = { file: string; kind: 'sdk' | 'game' | AppKind };
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -31,6 +34,7 @@ const MIME: Record<string, string> = {
 
 const SDK_PATH = /^\/sdk\/v(\d+)\/(sdk-(screen|controller)\.(?:js|d\.ts))$/;
 const GAME_PATH = /^\/games\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(.*)$/;
+export const CONTROLLER_PATH = '/controller/';
 
 function inside(base: string, relative: string): string | null {
   const file = resolve(join(base, relative));
@@ -54,6 +58,11 @@ export function resolveStaticFile(pathname: string, roots: StaticRoots): Target 
   }
   if (pathname.startsWith('/games/')) return null;
 
+  if (pathname.startsWith(CONTROLLER_PATH)) {
+    const file = inside(resolve(roots.controller), pathname.slice(CONTROLLER_PATH.length));
+    return file ? { file, kind: 'controller' } : null;
+  }
+
   const file = inside(resolve(roots.console), pathname);
   return file ? { file, kind: 'console' } : null;
 }
@@ -62,10 +71,13 @@ async function readTarget(target: Target, roots: StaticRoots): Promise<[string, 
   let file = target.file;
   const info = await stat(file).catch(() => null);
   if (info?.isDirectory()) file = join(file, 'index.html');
-  // Une route de la console (application monopage) renvoie sa page d'accueil.
-  else if (!info && target.kind === 'console') file = join(roots.console, 'index.html');
+  else if (!info && isApp(target.kind)) file = join(roots[target.kind], 'index.html');
   const body = await readFile(file).catch(() => null);
   return body ? [file, body] : null;
+}
+
+function isApp(kind: Target['kind']): kind is AppKind {
+  return kind === 'console' || kind === 'controller';
 }
 
 function notFound(res: ServerResponse, text = 'Introuvable.'): void {
@@ -81,12 +93,18 @@ export function createStaticHandler(roots: StaticRoots) {
       res.writeHead(400).end();
       return;
     }
+    // Sans la barre finale, les fichiers relatifs de la manette ne chargent pas.
+    if (pathname === CONTROLLER_PATH.slice(0, -1)) {
+      const { search } = new URL(req.url ?? '/', 'http://x');
+      res.writeHead(301, { Location: CONTROLLER_PATH + search }).end();
+      return;
+    }
     const target = resolveStaticFile(pathname, roots);
     const found = target && (await readTarget(target, roots));
     if (!target || !found) {
       notFound(
         res,
-        target?.kind === 'console'
+        target && isApp(target.kind)
           ? 'Front introuvable. Lance "npm run build" à la racine du dépôt (ou utilise "npm run dev").'
           : undefined,
       );
@@ -99,7 +117,7 @@ export function createStaticHandler(roots: StaticRoots) {
     };
     // Le jeu tourne dans une iframe sans allow-same-origin : son origine est « null ».
     // Ses modules et ceux du SDK sont donc chargés en CORS.
-    if (target.kind !== 'console') headers['Access-Control-Allow-Origin'] = '*';
+    if (!isApp(target.kind)) headers['Access-Control-Allow-Origin'] = '*';
     res.writeHead(200, headers).end(body);
   };
 }
