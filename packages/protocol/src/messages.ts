@@ -34,6 +34,7 @@ export const clientMessages = {
   'room:leave': empty,
   'room:kick': playerRef,
   'room:transfer-host': playerRef,
+  'room:dev-mode': z.object({ enabled: z.boolean() }),
   'game:select': z.object({ gameId: slugSchema }),
   'game:launch': empty,
   'game:set-controller': z.object({
@@ -70,6 +71,7 @@ export const serverMessages = {
     state: roomStateSchema,
     currentGameId: slugSchema.nullable(),
     paused: z.boolean(),
+    devMode: z.boolean(),
   }),
   'room:player-joined': z.object({ player: publicPlayerSchema }),
   'room:player-disconnected': playerRef,
@@ -109,6 +111,7 @@ export type ClientMessageType = keyof typeof clientMessages;
 export const consoleMessageTypes: readonly ClientMessageType[] = [
   'room:create',
   'room:resume-console',
+  'room:dev-mode',
   'game:select',
   'game:launch',
   'game:set-controller',
@@ -129,6 +132,7 @@ export const controllerMessageTypes: readonly ClientMessageType[] = [
   'room:leave',
   'room:kick',
   'room:transfer-host',
+  'room:dev-mode',
   'game:select',
   'game:launch',
   'game:pause',
