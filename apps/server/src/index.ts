@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { toGameIndex } from '@capslock/protocol';
 import { WebSocket, WebSocketServer } from 'ws';
 import { loadGames } from './realtime/games.ts';
 import { attachRealtime } from './realtime/socket-server.ts';
@@ -35,16 +36,22 @@ let nextMessageId = 1;
 // ---------- Fichiers statiques : console, manette (/controller/), SDK (/sdk/v<protocole>/) et jeux (/games/<id>/) ----------
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const GAMES_DIR = fromHere('../../../games');
+const games = await loadGames(GAMES_DIR);
+console.info(`Jeux chargés : ${games.size}`);
+const gameIndex = toGameIndex(games.values());
 const httpServer = createServer(
-  createStaticHandler({
-    console: fromHere('../../console/dist'),
-    controller: fromHere('../../controller/dist'),
-    sdk: {
-      screen: fromHere('../../../packages/sdk-screen/dist'),
-      controller: fromHere('../../../packages/sdk-controller/dist'),
+  createStaticHandler(
+    {
+      console: fromHere('../../console/dist'),
+      controller: fromHere('../../controller/dist'),
+      sdk: {
+        screen: fromHere('../../../packages/sdk-screen/dist'),
+        controller: fromHere('../../../packages/sdk-controller/dist'),
+      },
+      games: GAMES_DIR,
     },
-    games: GAMES_DIR,
-  }),
+    () => gameIndex,
+  ),
 );
 
 // ---------- WebSocket ----------
@@ -54,8 +61,6 @@ httpServer.on('upgrade', (req, socket, head) => {
   if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return;
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
-const games = await loadGames(GAMES_DIR);
-console.info(`Jeux chargés : ${games.size}`);
 attachRealtime(httpServer, { games });
 const alive = new WeakSet<WebSocket>();
 

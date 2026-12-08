@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { isSupportedGameProtocol } from '@capslock/protocol';
+import { GAME_INDEX_PATH, isSupportedGameProtocol, type GameIndexEntry } from '@capslock/protocol';
 
 export type StaticRoots = {
   console: string;
@@ -84,7 +84,10 @@ function notFound(res: ServerResponse, text = 'Introuvable.'): void {
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end(text);
 }
 
-export function createStaticHandler(roots: StaticRoots) {
+export function createStaticHandler(
+  roots: StaticRoots,
+  gameIndex: () => GameIndexEntry[] = () => [],
+) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     let pathname: string;
     try {
@@ -97,6 +100,12 @@ export function createStaticHandler(roots: StaticRoots) {
     if (pathname === CONTROLLER_PATH.slice(0, -1)) {
       const { search } = new URL(req.url ?? '/', 'http://x');
       res.writeHead(301, { Location: CONTROLLER_PATH + search }).end();
+      return;
+    }
+    if (pathname === GAME_INDEX_PATH) {
+      res
+        .writeHead(200, { 'Content-Type': MIME['.json']!, 'X-Content-Type-Options': 'nosniff' })
+        .end(JSON.stringify(gameIndex()));
       return;
     }
     const target = resolveStaticFile(pathname, roots);
