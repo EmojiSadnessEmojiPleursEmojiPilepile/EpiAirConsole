@@ -1,4 +1,6 @@
 import {
+  NET_DURATION_MAX_MS,
+  NET_PING_INTERVAL_MS,
   PROTOCOL_VERSION,
   ackSchema,
   parseServerMessage,
@@ -44,6 +46,9 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
   const players = ref<PublicPlayer[]>([]);
   const hostPlayerId = ref<string | null>(null);
   const devMode = ref(false);
+  // Dernier aller-retour console ↔ serveur, en millisecondes (protocole temps réel, section 7).
+  const rtt = ref<number | null>(null);
+  let pingTimer: ReturnType<typeof setInterval> | undefined;
   const error = ref('');
   const currentGame = ref<{ gameId: string; matchId: string } | null>(null);
   const accessibility = new Map<string, AccessibilityOptions>();
@@ -117,7 +122,18 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
     return true;
   }
 
+  function ping(): void {
+    const payload =
+      rtt.value === null ? { clientTime: Date.now() } : { clientTime: Date.now(), rtt: rtt.value };
+    onTraffic?.({ direction: 'out', type: 'net:ping', payload });
+    socket.emit('message', { v: PROTOCOL_VERSION, type: 'net:ping', payload });
+  }
+
+  socket.on('disconnect', () => clearInterval(pingTimer));
+
   socket.on('connect', async () => {
+    clearInterval(pingTimer);
+    pingTimer = setInterval(ping, NET_PING_INTERVAL_MS);
     const session = storedSession();
     if (session && (await resumeRoom(session))) return;
     await createRoom();
@@ -136,6 +152,9 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
       if (message.payload.state !== 'in-game') currentGame.value = null;
     } else if (message.type === 'game:started') {
       currentGame.value = message.payload;
+    } else if (message.type === 'net:pong') {
+      const measured = Date.now() - message.payload.clientTime;
+      rtt.value = Math.min(NET_DURATION_MAX_MS, Math.max(0, measured));
     } else if (message.type === 'room:accessibility') {
       accessibility.set(message.payload.playerId, message.payload.options);
     } else if (message.type === 'room:closed') {
@@ -152,13 +171,17 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
   });
 
   onMounted(() => socket.connect());
-  onUnmounted(() => socket.disconnect());
+  onUnmounted(() => {
+    clearInterval(pingTimer);
+    socket.disconnect();
+  });
 
   return {
     code,
     players,
     hostPlayerId,
     devMode,
+    rtt,
     error,
     currentGame,
     send,

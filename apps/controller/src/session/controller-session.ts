@@ -3,6 +3,8 @@ import {
   accessibilityOptionsSchema,
   type AccessibilityOptions,
   NICKNAME_MIN_LENGTH,
+  NET_DURATION_MAX_MS,
+  NET_PING_INTERVAL_MS,
   PROTOCOL_VERSION,
   ackSchema,
   parseServerMessage,
@@ -70,6 +72,15 @@ export interface SessionOptions {
   simulated?: boolean;
   // Motif de vibration envoyé par le jeu (déjà filtré par le serveur si « sans vibration »).
   onHaptics?: (pattern: number[]) => void;
+  // Chaque entrée envoyée, avec l'heure de l'appui : le simulateur mesure ainsi la latence exacte.
+  onInputSent?: (input: SentInput) => void;
+}
+
+export interface SentInput {
+  playerId: string;
+  c: string;
+  k: ControllerInput['k'];
+  time: number;
 }
 
 function later<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> {
@@ -87,6 +98,7 @@ export function createControllerSession({
   initialCode = '',
   simulated = false,
   onHaptics,
+  onInputSent,
 }: SessionOptions) {
   const phase = ref<SessionPhase>('join');
   const connected = ref(socket.connected);
@@ -105,6 +117,9 @@ export function createControllerSession({
   const error = ref('');
   const notice = ref('');
   let pongWaiter: (() => void) | null = null;
+  // Dernier aller-retour mesuré, renvoyé avec le ping suivant (protocole temps réel, section 7).
+  let rtt: number | null = null;
+  let pingTimer: ReturnType<typeof setInterval> | undefined;
 
   const isHost = computed(() => playerId.value !== null && playerId.value === hostPlayerId.value);
 
@@ -169,9 +184,12 @@ export function createControllerSession({
   // Format court { c, k, d } : un message par changement d'état, sans accusé de réception.
   function sendInput(component: string, kind: ControllerInput['k'], data?: unknown): void {
     if (!socket.connected || layout.value === null) return;
+    const time = Date.now();
     const payload: ControllerInput =
       data === undefined ? { c: component, k: kind } : { c: component, k: kind, d: data };
     socket.emit('message', { v: PROTOCOL_VERSION, type: 'controller:input', payload });
+    if (playerId.value !== null)
+      onInputSent?.({ playerId: playerId.value, c: component, k: kind, time });
   }
 
   // Renvoie null si le serveur accepte, sinon le message à afficher.
@@ -292,6 +310,7 @@ export function createControllerSession({
         leaveRoom(t.notices.closed);
         break;
       case 'net:pong':
+        rtt = Math.min(NET_DURATION_MAX_MS, Math.max(0, Date.now() - message.payload.clientTime));
         pongWaiter?.();
         break;
       case 'error':
@@ -300,14 +319,27 @@ export function createControllerSession({
     }
   }
 
+  function ping(): void {
+    const payload = rtt === null ? { clientTime: Date.now() } : { clientTime: Date.now(), rtt };
+    socket.emit('message', { v: PROTOCOL_VERSION, type: 'net:ping', payload });
+  }
+
+  function stopPings(): void {
+    clearInterval(pingTimer);
+    pingTimer = undefined;
+  }
+
   socket.on('connect', () => {
     connected.value = true;
+    stopPings();
+    pingTimer = setInterval(ping, NET_PING_INTERVAL_MS);
     const stored = readSession(storage);
     if (stored && (phase.value === 'resuming' || phase.value === 'joined')) void resume(stored);
   });
 
   socket.on('disconnect', (reason: string) => {
     connected.value = false;
+    stopPings();
     // Le serveur coupe l'ancienne socket quand un autre onglet reprend la session.
     if (reason === 'io server disconnect' && phase.value === 'joined') phase.value = 'replaced';
   });
@@ -342,11 +374,7 @@ export function createControllerSession({
     const pong = new Promise<void>((resolve) => {
       pongWaiter = resolve;
     });
-    socket.emit('message', {
-      v: PROTOCOL_VERSION,
-      type: 'net:ping',
-      payload: { clientTime: Date.now() },
-    });
+    ping();
     const answer = await later(pong, PING_TIMEOUT_MS);
     pongWaiter = null;
     if (answer === TIMEOUT) {
@@ -356,6 +384,7 @@ export function createControllerSession({
   }
 
   function stop(): void {
+    stopPings();
     socket.disconnect();
   }
 

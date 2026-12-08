@@ -8,6 +8,9 @@ export const PLAYER_COLOR_COUNT = 8;
 export const HAPTICS_MAX_STEPS = 10;
 export const HAPTICS_MAX_STEP_MS = 2000;
 export const REASON_MAX_LENGTH = 200;
+// Mesure de la latence (REALTIME_PROTOCOL.md, section 7).
+export const NET_PING_INTERVAL_MS = 2000;
+export const NET_DURATION_MAX_MS = 60_000;
 
 export const idSchema = z.string().min(1).max(64);
 export const slugSchema = z
@@ -18,6 +21,7 @@ export const roomCodeSchema = z.string().regex(new RegExp(`^\\d{${ROOM_CODE_LENG
 export const nicknameSchema = z.string().trim().min(NICKNAME_MIN_LENGTH).max(NICKNAME_MAX_LENGTH);
 export const localeSchema = z.enum(['fr', 'en']);
 export const timestampSchema = z.number().nonnegative().finite();
+export const durationSchema = z.number().min(0).max(NET_DURATION_MAX_MS);
 
 // Le dessin d'avatar sera ajouté avec la manette qui le dessine.
 export const avatarSchema = z.object({ type: z.literal('preset'), id: slugSchema });

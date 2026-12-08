@@ -86,7 +86,7 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
     valid: { options: accessibility },
     invalid: { options: { ...accessibility, textSize: 'huge' } },
   },
-  'net:ping': { valid: { clientTime: 1000 }, invalid: { clientTime: -1 } },
+  'net:ping': { valid: { clientTime: 1000, rtt: 12.5 }, invalid: { clientTime: 1000, rtt: -1 } },
 };
 
 const serverFixtures: Record<ServerMessageType, Fixture> = {
@@ -141,6 +141,10 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
   'net:pong': {
     valid: { clientTime: 1000, serverTime: 1010 },
     invalid: { clientTime: 1000 },
+  },
+  'net:latency': {
+    valid: { playerId: 'p1', rtt: 8, serverMs: 0.2 },
+    invalid: { playerId: 'p1', rtt: 8 },
   },
   error: {
     valid: { code: 'rate-limited', message: 'Trop de messages.' },
