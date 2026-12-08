@@ -10,11 +10,32 @@
     "packages/*"
   ],
   "scripts": {
+    "predev": "npm run build -w @capslock/sdk-screen -w @capslock/sdk-controller",
     "dev": "concurrently --names server,console --prefix-colors blue,magenta --kill-others-on-fail \"npm run dev -w @capslock/server\" \"npm run dev -w @capslock/console\"",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-vue": "^10.13.0",
+    "eslint-plugin-vuejs-accessibility": "^2.6.3",
+    "globals": "^17.15.0",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }

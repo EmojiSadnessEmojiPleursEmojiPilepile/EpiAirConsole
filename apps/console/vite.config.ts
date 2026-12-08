@@ -21,6 +21,13 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
           ws: true,
         },
+        '/socket.io': {
+          target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
+          ws: true,
+        },
+        // Le serveur sert le SDK et les jeux, comme en production.
+        '/sdk': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
+        '/games': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
       },
     },
   };

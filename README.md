@@ -66,6 +66,8 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
 
 ## Tests
 - `npm test` lance les tests unitaires et fonctionnels (Vitest).
+- `npm test -- <nom>` lance seulement les fichiers de test dont le nom contient `<nom>`.
+- `npm run test:watch` relance les tests à chaque modification du code.
 - `npm run test:e2e` lance les tests de bout en bout sur des mobiles émulés. Ces tests contrôlent aussi l'accessibilité (Playwright, axe).
 - `npm run lint` analyse le code (ESLint).
 - `npm run format:check` vérifie le format du code (Prettier).
@@ -120,3 +122,6 @@ Les [ADR 0013 et 0014](docs/adr/README.md) donnent les normes de nommage complè
 
 ## Licence
 Le code et la documentation utilisent la licence MIT. Le texte complet est dans [LICENSE](LICENSE).
+
+### Ressources tierces
+- Liste de mots interdits en français et en anglais : [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), © 2012–2020 Shutterstock, Inc., sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Le serveur la lit sans modification dans le paquet npm `naughty-words`.

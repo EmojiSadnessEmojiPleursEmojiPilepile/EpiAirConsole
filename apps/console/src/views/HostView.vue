@@ -29,8 +29,7 @@ const configuredHost = import.meta.env.VITE_HOST_IP;
 const configuredServerHost = import.meta.env.VITE_SERVER_URL
   ? new URL(import.meta.env.VITE_SERVER_URL).hostname
   : undefined;
-const isLocalHost = (host: string): boolean =>
-  ['localhost', '127.0.0.1', '[::1]'].includes(host);
+const isLocalHost = (host: string): boolean => ['localhost', '127.0.0.1', '[::1]'].includes(host);
 
 const joinUrl = computed(() => {
   const { protocol, hostname, port } = window.location;
@@ -41,7 +40,8 @@ const joinUrl = computed(() => {
       : configuredServerHost && !isLocalHost(configuredServerHost)
         ? configuredServerHost
         : hostname);
-  return `${protocol}//${host}${port ? ':' + port : ''}/?mode=join`;
+  const room = code.value ? `&code=${code.value}` : '';
+  return `${protocol}//${host}${port ? ':' + port : ''}/?mode=join${room}`;
 });
 </script>
 
@@ -79,6 +79,11 @@ const joinUrl = computed(() => {
   <main v-else class="stage lobby">
     <section class="left">
       <h1>Lobby</h1>
+      <template v-if="displayCode">
+        <p class="muted">Code du salon</p>
+        <p class="code">{{ displayCode }}</p>
+      </template>
+      <p v-else-if="error" class="error">{{ error }}</p>
       <div class="qr"><QrcodeVue :value="joinUrl" :size="240" level="M" /></div>
       <p class="muted">Scanne pour rejoindre</p>
       <p class="url">{{ joinUrl }}</p>
@@ -99,6 +104,17 @@ const joinUrl = computed(() => {
         Il faut au moins {{ MIN_PLAYERS }} joueur{{ MIN_PLAYERS > 1 ? 's' : '' }} pour continuer.
       </p>
     </section>
+
+    <GameFrame
+      v-if="currentGame"
+      :key="currentGame.matchId"
+      :game-id="currentGame.gameId"
+      :send="send"
+      :state="gameState"
+      :subscribe="onServerMessage"
+      @log="logGame"
+      @stopped="onGameStopped"
+    />
   </main>
 </template>
 

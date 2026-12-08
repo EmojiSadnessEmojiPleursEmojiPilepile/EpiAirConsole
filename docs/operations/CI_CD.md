@@ -85,7 +85,7 @@ Ces réglages ne sont pas dans des fichiers. Une personne avec les droits d'admi
 3. **Sécurité** : activer Dependabot (alertes et mises à jour) et la protection des secrets au push.
 4. **Projects** : lier le tableau GitHub Projects au dépôt.
 
-Le dépôt contient aujourd'hui `.github/workflows/ci.yaml` (« Conformity Scan »), un modèle sans contrôle réel. Il sera remplacé par `ci.yml` dans une PR dédiée.
+Aujourd'hui, `ci.yml` contient les jobs `source-branch`, `lint`, `format` et `test`. Les autres jobs arrivent avec leurs outils.
 
 ## 5. Secrets et variables
 | Nom | Où | Usage |

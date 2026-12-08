@@ -22,7 +22,7 @@ Ce document liste ce que la plateforme CAPSLOCK doit faire, hors règles des jeu
 | ID | Exigence | Prio. | Source | Test d'acceptation |
 |---|---|---|---|---|
 | PF-CON-01 | La console est une application web qui s'ouvre en plein écran sur un ordinateur ou une TV connectée. | M | 02-B | Ouvrir l'URL, activer le plein écran, naviguer au clavier. |
-| PF-CON-02 | La console crée un salon et affiche un code court et un QR code. | M | 02-B | Le QR code ouvre la manette avec le code prérempli. |
+| PF-CON-02 | À son ouverture, la console crée un salon et affiche un code court et un QR code. | M | 02-B | Le QR code ouvre la manette avec le code prérempli. |
 | PF-CON-03 | L'écran d'attente affiche l'avatar et le pseudo de chaque joueur connecté. | M | 02-B | Trois manettes rejoignent : trois avatars et pseudos apparaissent. |
 | PF-CON-04 | L'hôte choisit le jeu et lance la partie. | M | 02-B | Seul l'hôte voit les commandes de choix et de lancement. |
 | PF-CON-05 | Le catalogue affiche une fiche par jeu : description, nombre de joueurs, durée, fonctions d'accessibilité. | M | 02-B | Les données de la fiche viennent du manifeste du jeu. |
@@ -32,6 +32,7 @@ Ce document liste ce que la plateforme CAPSLOCK doit faire, hors règles des jeu
 | PF-CON-09 | La console affiche les classements par jeu. | M | 04-B | Page des classements accessible depuis le catalogue. |
 | PF-CON-10 | L'interface de la console existe en français et en anglais. | S | Décision d'équipe | Changement de langue sans rechargement. |
 | PF-CON-11 | La console joue un jingle de démarrage et des sons d'interface, avec un réglage du volume. | M | 02-A | Le son se coupe depuis les options. |
+| PF-CON-12 | Chaque action de gestion de la console est possible sur l'écran de la console et sur la manette de l'hôte. | M | Décision d'équipe | Pour chaque action : un test depuis la console et un test depuis la manette de l'hôte. |
 
 ### 4.2 Salons et temps réel
 | ID | Exigence | Prio. | Source | Test d'acceptation |
@@ -41,10 +42,11 @@ Ce document liste ce que la plateforme CAPSLOCK doit faire, hors règles des jeu
 | PF-RT-03 | Plusieurs salons fonctionnent en parallèle sur le même serveur, sans échange de messages entre eux. | M | 02-C | Test de charge ; test d'isolation des salons. |
 | PF-RT-04 | Un joueur dont le téléphone passe en veille, en arrière-plan ou perd le réseau retrouve sa place (même pseudo, même score). | M | 02-C, 02-H | Couper le réseau 30 s puis le rétablir. |
 | PF-RT-05 | La place d'un joueur déconnecté est gardée pendant un délai de grâce de **120 s (proposé)**. | M | 02-C | Test unitaire avec horloge simulée. |
-| PF-RT-06 | Si l'hôte quitte le salon, le joueur suivant dans l'ordre d'arrivée devient l'hôte. | M | 02-C | Test unitaire ; test de bout en bout. |
+| PF-RT-06 | Le premier joueur qui rejoint le salon devient l'hôte. Si l'hôte quitte le salon, est exclu ou reste déconnecté plus de **10 s (proposé)**, le joueur connecté suivant dans l'ordre d'arrivée devient l'hôte. | M | 02-C | Test unitaire avec horloge simulée ; test de bout en bout. |
 | PF-RT-07 | Un salon sans joueur ni console connectés pendant **10 min (proposé)** est fermé automatiquement. | M | 02-C | Test unitaire avec horloge simulée. |
 | PF-RT-08 | Si la console se déconnecte, le salon est gardé pendant le délai de grâce. La console récupère le salon en se reconnectant. | S | 02-C | Recharger la page de la console pendant une partie. |
 | PF-RT-09 | L'hôte peut exclure un joueur. Un joueur exclu ne peut pas revenir avec la même session. | M | 03-B | Test unitaire. |
+| PF-RT-10 | Dans le salon, l'hôte donne son rôle à un autre joueur connecté. Pas pendant une partie. | M | Décision d'équipe | Test unitaire ; transfert refusé pendant une partie. |
 
 ### 4.3 Manette sur smartphone
 | ID | Exigence | Prio. | Source | Test d'acceptation |
@@ -91,7 +93,7 @@ Ce document liste ce que la plateforme CAPSLOCK doit faire, hors règles des jeu
 |---|---|---|---|---|
 | PF-DEV-01 | Un simulateur de manettes dans le navigateur permet de tester un jeu à plusieurs sans téléphone. | M | 02-F | Partie à 4 simulateurs sur un seul ordinateur. |
 | PF-DEV-02 | Un journal affiche les messages échangés. | M | 02-F | Les messages apparaissent avec horodatage et joueur. |
-| PF-DEV-03 | La latence est mesurée et affichée (appui sur la manette → réaction à l'écran). | M | 02-C, 02-F | Valeur affichée par joueur, mise à jour en continu. |
+| PF-DEV-03 | La latence est mesurée et affichée (appui sur la manette → remise de l'action au jeu ; le temps de rendu du jeu n'est pas compté). Mesure exacte avec une manette simulée, estimée avec un téléphone. | M | 02-C, 02-F | Valeur affichée par joueur, mise à jour en continu. |
 
 ## 5. Exigences non fonctionnelles
 | ID | Exigence | Cible | Prio. | Source |
@@ -112,8 +114,3 @@ Ce document liste ce que la plateforme CAPSLOCK doit faire, hors règles des jeu
 | NF-QUA-04 | Déploiement continu à chaque merge sur `main` | Console, manette, serveur | M | 03-B |
 | NF-QUA-05 | Environnement de prévisualisation par PR | URL par PR | S | 03-B |
 | NF-QUA-06 | Messages d'erreur et logs compréhensibles en développement | Revue | M | 03-B |
-
-## 6. Historique
-| Version | Date | Changement | Auteur |
-|---|---|---|---|
-| 0.1 | 2026-11-24 | Création à partir du sujet | Claude |

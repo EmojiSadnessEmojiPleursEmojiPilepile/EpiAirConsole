@@ -38,6 +38,11 @@ Détection d'un jeu bloqué :
 
 Les valeurs (2 s, 6 s) sont à ajuster après les premiers tests.
 
+> [!NOTE]
+> **Point 3 précisé par l'ADR-0019**
+>
+> Une erreur non gérée n'arrête plus le jeu : elle est seulement journalisée. La console arrête le jeu s'il est bloqué ou s'il envoie `match:crashed` ([ADR-0019](ADR-0019-game-console-protocol.md)).
+
 ## Conséquences
 
 ### Positives
@@ -56,3 +61,4 @@ Les valeurs (2 s, 6 s) sont à ajuster après les premiers tests.
 ## Documents liés
 - [Manettes et SDK](../architecture/CONTROLLERS_AND_SDK.md)
 - [ADR-0008 — Répartition de l'autorité](ADR-0008-authority-split.md)
+- [ADR-0019 — Protocole jeu ↔ console](ADR-0019-game-console-protocol.md)

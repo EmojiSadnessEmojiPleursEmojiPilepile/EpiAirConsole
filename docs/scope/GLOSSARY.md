@@ -23,12 +23,12 @@ Retour à la [documentation](../README.md)
 | Terme | Identifiant | Définition |
 |---|---|---|
 | Salon | `room` | Groupe formé d'une console et de 1 à 8 joueurs. Vit en mémoire du serveur. |
-| Code de salon | `roomCode` | Code court et non devinable affiché par la console pour rejoindre le salon. |
+| Code de salon | `roomCode` | Code de 8 chiffres, non devinable, affiché par la console pour rejoindre le salon. |
 | Joueur | `player` | Personne connectée à un salon avec une manette. |
 | Invité | `guest` | Joueur sans compte. |
 | Compte | `account` | Profil facultatif et persistant d'un joueur. |
-| Hôte | `host` | Joueur qui contrôle le salon : choix du jeu, lancement, exclusion. Au départ, le premier joueur arrivé. |
-| Changement d'hôte | `hostMigration` | Transfert du rôle d'hôte au joueur suivant quand l'hôte quitte le salon. |
+| Hôte | `host` | Joueur qui contrôle le salon depuis sa manette : choix du jeu, lancement, exclusion, gestion de la console. Au départ, le premier joueur arrivé. |
+| Changement d'hôte | `hostMigration` | Transfert du rôle d'hôte à un autre joueur : par l'hôte dans le salon, ou au joueur suivant quand l'hôte quitte le salon ou reste déconnecté. |
 | Session de joueur | `playerSession` | Lien entre un joueur et sa place dans un salon. Permet la reconnexion. |
 | Jeton de session | `sessionToken` | Secret gardé par le téléphone pour retrouver sa session. |
 | Délai de grâce | `gracePeriod` | Temps pendant lequel le serveur garde la place d'un joueur déconnecté. |
@@ -41,7 +41,10 @@ Retour à la [documentation](../README.md)
 | SDK | `sdk` | Kit qui relie un jeu à la plateforme. **N'est pas un moteur de jeu.** |
 | SDK écran | `sdk-screen` | Partie du SDK utilisée par le jeu affiché sur la console. |
 | SDK manette | `sdk-controller` | Partie du SDK qui décrit les manettes et gère les messages privés et la vibration côté téléphone. |
-| Jeu | `game` | Paquet installé dans `games/`, avec un manifeste. |
+| Jeu | `game` | Paquet installé dans `games/`, ou importé depuis un dépôt extérieur, avec un manifeste. |
+| Jeu importé | `importedGame` | Jeu créé hors du dépôt et importé par le serveur depuis une release GitHub. Marqué « Jeu non vérifié ». |
+| Banque d'assets | `assetBank` | Ensemble d'assets partagés sous licence libre, servi par la console et accessible par le SDK. |
+| Crédits | `credits` | Liste des auteurs, sources et licences des assets d'un jeu ou de la banque. |
 | Manifeste | `manifest` | Fichier qui décrit un jeu : nom, version, joueurs, composants, accessibilité. |
 | Partie | `match` | Session de jeu, du lancement à l'écran de fin. |
 | Manche | `round` | Sous-partie d'une partie, si le jeu en a. |

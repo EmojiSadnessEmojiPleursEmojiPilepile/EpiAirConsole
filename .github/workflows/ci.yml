@@ -1,0 +1,67 @@
+# Intégration continue : contrôles lancés à chaque PR vers dev ou main.
+# Les jobs typecheck, e2e et build viendront avec leurs outils.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+    # edited : relance le contrôle si la base de la PR change.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  source-branch:
+    name: source-branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifie qu'une PR vers main vient de dev
+        # Les noms de branches passent par des variables : aucun texte de la PR n'est exécuté.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE_REF" = "main" ] && { [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; }; then
+            echo "::error::Une PR vers main doit venir de la branche dev de ce dépôt (reçu : $HEAD_REPO:$HEAD_REF)."
+            exit 1
+          fi
+          echo "Branche source acceptée : $HEAD_REF -> $BASE_REF"
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Lance les tests unitaires avec la couverture
+        run: npm test -- --coverage

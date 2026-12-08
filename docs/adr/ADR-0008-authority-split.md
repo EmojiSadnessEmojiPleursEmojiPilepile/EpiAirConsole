@@ -60,6 +60,11 @@ Le serveur garde aussi les données sensibles de plateforme : scores enregistré
 
 ## Notes de mise en œuvre
 - Le manifeste déclare les actions possibles par disposition de manette.
+
+> [!NOTE]
+> **Note précisée le 2026-12-05**
+>
+> Le manifeste ne déclare plus les actions par disposition. Il déclare les types de composants utilisés (`controllerComponents`), et le serveur refuse une disposition qui contient un autre type. La règle 3 reste inchangée. Voir [le manifeste d'un jeu](../architecture/CONTROLLERS_AND_SDK.md#5-manifeste-dun-jeu).
 - Tests obligatoires : un test par règle de validation ci-dessus (section 03-B, « validation des actions côté serveur »).
 
 ## Documents liés

@@ -41,7 +41,7 @@ erDiagram
 | `consoleToken` | string | Secret de la console, pour reprendre le salon après un rechargement. |
 | `hostPlayerId` | string \| null | Joueur hôte. |
 | `players` | PlayerSession[] | 0 à 8 joueurs, dans l'ordre d'arrivée. |
-| `state` | `'lobby' \| 'in-game' \| 'results'` | État du salon. |
+| `state` | `'lobby' \| 'in-game' \| 'results'` | État du salon vu par le serveur. La console détaille `in-game` en trois états : chargement, partie en cours, pause ([cycle de vie d'une partie](CONTROLLERS_AND_SDK.md#8-cycle-de-vie-dune-partie)). |
 | `currentGameId` | string \| null | Jeu en cours. |
 | `currentMatchId` | string \| null | Partie en cours. |
 | `settings` | RoomSettings | Options du salon (langue, ralentissement, etc.). |
@@ -62,6 +62,7 @@ erDiagram
 | `controllerLayout` | ControllerLayout | Disposition de manette affichée chez ce joueur. |
 | `accessibility` | AccessibilityOptions | Options d'accessibilité du joueur. |
 | `kicked` | boolean | Exclu par l'hôte. |
+| `simulated` | boolean | Manette du simulateur du mode développeur. La console affiche le badge « Simulée ». |
 
 ### Game (catalogue, chargé depuis les manifestes)
 | Champ | Type | Description |
@@ -69,6 +70,7 @@ erDiagram
 | `id` | string | Identifiant `kebab-case`, égal au nom du dossier. |
 | `name` | `{ fr, en }` | Nom affiché. |
 | `version` | string | Version sémantique du jeu. |
+| `protocol` | number | Version du protocole jeu ↔ console ([ADR-0019](../adr/ADR-0019-game-console-protocol.md)). |
 | `players` | `{ min, max }` | Nombre de joueurs. |
 | `durationMinutes` | `{ min, max }` | Durée indicative. |
 | `controllerComponents` | string[] | Composants de manette utilisés. |

@@ -24,9 +24,6 @@ L'équipe compte trois personnes. Chaque membre doit pouvoir expliquer tout le c
 L'équipe enregistre chaque décision d'architecture importante dans un ADR.
 - Un fichier par décision, numéroté sur 4 chiffres, à partir du modèle [ADR-0000](ADR-0000-TEMPLATE.md).
 - Statuts : Proposé, Accepté, Obsolète, Remplacé.
-- Un ADR accepté ne change plus. Une nouvelle décision crée un nouvel ADR, qui remplace l'ancien.
-- Les ADR sont rédigés d'abord dans le coffre Obsidian, puis copiés dans `docs/adr/` du dépôt par une PR.
-- Claude rédige les options et une recommandation. L'équipe décide.
 
 Une décision est « d'architecture » si elle est difficile à annuler ou si elle touche plusieurs parties du projet (stack, protocole, structure, outils de qualité, hébergement, conventions).
 

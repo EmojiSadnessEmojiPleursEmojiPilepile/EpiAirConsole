@@ -1,17 +1,52 @@
-:root { color-scheme: dark; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
-* { box-sizing: border-box; }
-body { margin: 0; background: #0f1220; color: #fff; }
-h1, h2, p { margin-top: 0; }
+:root {
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0f1220;
+  color: #fff;
+}
+h1,
+h2,
+p {
+  margin-top: 0;
+}
 
-.muted { color: #8a90a8; }
-.error { color: #ff7b7b; }
+.muted {
+  color: #8a90a8;
+}
+.error {
+  color: #ff7b7b;
+}
 
 .input {
-  background: #1a1f38; color: #fff; border: 0; border-radius: 10px;
-  padding: 12px; font-size: 16px; font-family: inherit;
+  background: #1a1f38;
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 16px;
+  font-family: inherit;
 }
 .button {
-  background: #3b6cff; color: #fff; border: 0; border-radius: 10px;
-  padding: 12px 18px; font-weight: 700; font-size: 16px; cursor: pointer;
+  background: #3b6cff;
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
 }
-.button:disabled { opacity: 0.5; cursor: default; }
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

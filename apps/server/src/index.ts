@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import { loadGames } from './realtime/games.ts';
+import { attachRealtime } from './realtime/socket-server.ts';
+import { createStaticHandler } from './static-files.ts';
 
 // ---------- Types (protocole partagé avec le front) ----------
 interface ChatMessage {
@@ -42,43 +43,30 @@ const messages: ChatMessage[] = [];
 let nextMessageId = 1;
 let currentGame: GameId | null = null; // jeu lancé par l'hôte (null = salle d'attente)
 
-// ---------- Fichiers statiques (build de la console : apps/console/dist) ----------
-const DIST = resolve(fileURLToPath(new URL('../../console/dist', import.meta.url)));
-const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-};
-
-const httpServer = createServer(async (req, res) => {
-  try {
-    const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
-    let file = resolve(join(DIST, pathname));
-    if (file !== DIST && !file.startsWith(DIST + sep)) {
-      res.writeHead(403).end('Forbidden');
-      return;
-    }
-    const info = await stat(file).catch(() => null);
-    if (!info || info.isDirectory()) file = join(DIST, 'index.html');
-
-    const body = await readFile(file);
-    res.writeHead(200, {
-      'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
-    });
-    res.end(body);
-  } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Front introuvable. Lance "npm run build" à la racine du dépôt (ou utilise "npm run dev").');
-  }
-});
+// ---------- Fichiers statiques : console, SDK (/sdk/v<protocole>/) et jeux (/games/<id>/) ----------
+const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+const GAMES_DIR = fromHere('../../../games');
+const httpServer = createServer(
+  createStaticHandler({
+    console: fromHere('../../console/dist'),
+    sdk: {
+      screen: fromHere('../../../packages/sdk-screen/dist'),
+      controller: fromHere('../../../packages/sdk-controller/dist'),
+    },
+    games: GAMES_DIR,
+  }),
+);
 
 // ---------- WebSocket ----------
-const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+// noServer : avec `server`, ws refuserait toutes les connexions hors de /ws, dont celles de Socket.IO.
+const wss = new WebSocketServer({ noServer: true });
+httpServer.on('upgrade', (req, socket, head) => {
+  if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return;
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
+const games = await loadGames(GAMES_DIR);
+console.info(`Jeux chargés : ${games.size}`);
+attachRealtime(httpServer, { games });
 const alive = new WeakSet<WebSocket>();
 
 function send(ws: WebSocket, msg: ServerMsg): void {
@@ -189,6 +177,6 @@ function lanIPs(): string[] {
 }
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Lobby démarré sur le port ${PORT}`);
-  for (const ip of lanIPs()) console.log(`  → http://${ip}:${PORT}`);
+  console.info(`Lobby démarré sur le port ${PORT}`);
+  for (const ip of lanIPs()) console.info(`  → http://${ip}:${PORT}`);
 });

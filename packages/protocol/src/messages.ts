@@ -1,0 +1,143 @@
+import { z } from 'zod';
+import {
+  MAX_PLAYERS,
+  REASON_MAX_LENGTH,
+  accessibilityOptionsSchema,
+  controllerInputSchema,
+  hapticsPatternSchema,
+  idSchema,
+  layoutSchema,
+  localeSchema,
+  nicknameSchema,
+  avatarSchema,
+  publicPlayerSchema,
+  roomCodeSchema,
+  roomStateSchema,
+  slugSchema,
+  timestampSchema,
+} from './common.ts';
+import { protocolErrorSchema } from './errors.ts';
+
+const empty = z.object({});
+const playerRef = z.object({ playerId: idSchema });
+
+export const clientMessages = {
+  'room:create': z.object({ locale: localeSchema }),
+  'room:resume-console': z.object({ code: roomCodeSchema, consoleToken: idSchema }),
+  'room:join': z.object({
+    code: roomCodeSchema,
+    nickname: nicknameSchema,
+    avatar: avatarSchema,
+    simulated: z.boolean(),
+  }),
+  'room:resume': z.object({ code: roomCodeSchema, sessionToken: idSchema }),
+  'room:leave': empty,
+  'room:kick': playerRef,
+  'room:transfer-host': playerRef,
+  'game:select': z.object({ gameId: slugSchema }),
+  'game:launch': empty,
+  'game:set-controller': z.object({
+    target: z.union([z.literal('all'), z.array(idSchema).min(1).max(MAX_PLAYERS)]),
+    layout: layoutSchema,
+  }),
+  'controller:input': controllerInputSchema,
+  'game:private': z.object({ playerId: idSchema, component: slugSchema, value: z.unknown() }),
+  'game:haptics': z.object({ playerId: idSchema, pattern: hapticsPatternSchema }),
+  'game:turn': playerRef,
+  'game:pause': empty,
+  'game:resume': empty,
+  'game:end': z.object({
+    results: z
+      .array(
+        z.object({
+          playerId: idSchema,
+          score: z.int(),
+          rank: z.int().min(1).max(MAX_PLAYERS),
+        }),
+      )
+      .max(MAX_PLAYERS),
+  }),
+  'game:achievement': z.object({ playerId: idSchema, achievementId: slugSchema }),
+  'game:crashed': z.object({ reason: z.string().max(REASON_MAX_LENGTH) }),
+  'player:accessibility': z.object({ options: accessibilityOptionsSchema }),
+  'net:ping': z.object({ clientTime: timestampSchema }),
+} as const;
+
+export const serverMessages = {
+  'room:state': z.object({
+    players: z.array(publicPlayerSchema).max(MAX_PLAYERS),
+    hostPlayerId: idSchema.nullable(),
+    state: roomStateSchema,
+    currentGameId: slugSchema.nullable(),
+    paused: z.boolean(),
+  }),
+  'room:player-joined': z.object({ player: publicPlayerSchema }),
+  'room:player-disconnected': playerRef,
+  'room:player-resumed': playerRef,
+  'room:player-left': z.object({
+    playerId: idSchema,
+    reason: z.enum(['left', 'kicked', 'timeout']),
+  }),
+  'room:host-changed': z.object({ hostPlayerId: idSchema }),
+  'room:closed': z.object({ reason: z.enum(['inactive', 'console-gone']) }),
+  'game:started': z.object({ gameId: slugSchema, matchId: idSchema }),
+  'controller:layout': z.object({ layout: layoutSchema }),
+  'game:input': controllerInputSchema.extend({ playerId: idSchema, t: timestampSchema }),
+  'controller:private': z.object({ component: slugSchema, value: z.unknown() }),
+  'controller:haptics': z.object({ pattern: hapticsPatternSchema }),
+  'room:accessibility': z.object({ playerId: idSchema, options: accessibilityOptionsSchema }),
+  'net:pong': z.object({ clientTime: timestampSchema, serverTime: timestampSchema }),
+  error: protocolErrorSchema,
+} as const;
+
+const sessionResponse = z.object({
+  playerId: idSchema,
+  sessionToken: idSchema,
+  isHost: z.boolean(),
+});
+
+export const responses = {
+  'room:create': z.object({ code: roomCodeSchema, consoleToken: idSchema }),
+  'room:join': sessionResponse,
+  'room:resume': sessionResponse,
+  'room:resume-console': z.object({}),
+} as const;
+
+export type ClientMessageType = keyof typeof clientMessages;
+
+// Types acceptés par namespace Socket.IO. Les droits fins (hôte, état du salon) sont vérifiés plus tard.
+export const consoleMessageTypes: readonly ClientMessageType[] = [
+  'room:create',
+  'room:resume-console',
+  'game:select',
+  'game:launch',
+  'game:set-controller',
+  'game:private',
+  'game:haptics',
+  'game:turn',
+  'game:pause',
+  'game:resume',
+  'game:end',
+  'game:achievement',
+  'game:crashed',
+  'net:ping',
+];
+
+export const controllerMessageTypes: readonly ClientMessageType[] = [
+  'room:join',
+  'room:resume',
+  'room:leave',
+  'room:kick',
+  'room:transfer-host',
+  'game:select',
+  'game:launch',
+  'game:pause',
+  'game:resume',
+  'controller:input',
+  'player:accessibility',
+  'net:ping',
+];
+export type ServerMessageType = keyof typeof serverMessages;
+export type ClientPayload<T extends ClientMessageType> = z.infer<(typeof clientMessages)[T]>;
+export type ServerPayload<T extends ServerMessageType> = z.infer<(typeof serverMessages)[T]>;
+export type ResponseData<T extends keyof typeof responses> = z.infer<(typeof responses)[T]>;
