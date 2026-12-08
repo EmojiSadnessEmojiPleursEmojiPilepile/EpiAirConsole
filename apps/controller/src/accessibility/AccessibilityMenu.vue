@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import type { AccessibilityOptions } from '@capslock/protocol';
 import { onMounted, onUnmounted, useId, useTemplateRef } from 'vue';
+import DevModeSwitch from '../host/DevModeSwitch.vue';
 import { t } from '../i18n/fr';
 
-const props = defineProps<{ options: AccessibilityOptions }>();
-const emit = defineEmits<{ change: [options: AccessibilityOptions]; close: [] }>();
+// devMode : null quand le joueur n'est pas l'hôte (pas de bouton du mode développeur).
+const props = withDefaults(
+  defineProps<{ options: AccessibilityOptions; devMode?: boolean | null }>(),
+  { devMode: null },
+);
+const emit = defineEmits<{
+  change: [options: AccessibilityOptions];
+  'dev-mode': [enabled: boolean];
+  close: [];
+}>();
 
 const COLORBLIND_MODES = ['none', 'protanopia', 'deuteranopia', 'tritanopia'] as const;
 const TEXT_SIZES = ['normal', 'large', 'x-large'] as const;
@@ -72,6 +81,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
         {{ t.accessibility[key] }}
       </label>
     </div>
+
+    <DevModeSwitch v-if="devMode !== null" :enabled="devMode" @change="emit('dev-mode', $event)" />
 
     <button class="button" type="button" @click="emit('close')">
       {{ t.accessibility.close }}

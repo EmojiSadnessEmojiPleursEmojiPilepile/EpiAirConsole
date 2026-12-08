@@ -47,7 +47,8 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `room:leave` | Manette → Serveur | `{}` | Départ volontaire |
 | `room:kick` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement |
 | `room:transfer-host` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement, salon à l'état `lobby`, joueur cible connecté |
-| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId, paused }` | État complet, envoyé après chaque changement. `paused` vaut `true` pendant une pause. |
+| `room:dev-mode` | Console ou manette (hôte) → Serveur | `{ enabled }` | Active ou coupe le mode développeur. Hôte seulement sur la manette. Le serveur diffuse `room:state`. |
+| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId, paused, devMode }` | État complet, envoyé après chaque changement. `paused` vaut `true` pendant une pause. `devMode` vaut `true` quand le mode développeur est actif. |
 | `room:player-joined` | Serveur → tous | `{ player }` | — |
 | `room:player-disconnected` | Serveur → tous | `{ playerId }` | Début du délai de grâce |
 | `room:player-resumed` | Serveur → tous | `{ playerId }` | — |
@@ -159,6 +160,18 @@ Le délai d'hôte évite qu'une veille de 3 s fasse perdre le rôle. Il est plus
 
 ### 9.3 Actions de gestion de la console
 Chaque action de gestion de la console est possible à deux endroits : sur l'écran de la console et sur la manette de l'hôte. Exemples : choix du jeu, lancement, pause, mode développeur, chargement d'un jeu local, import d'un jeu extérieur.
+
+Sur la manette, ces actions sont dans le menu d'hôte. Seul l'hôte voit ce menu ; il suit `room:host-changed`.
+
+| Action | Message | État du salon |
+|---|---|---|
+| Choisir le jeu, changer de jeu | `game:select` | `lobby` ou `results` |
+| Lancer la partie, rejouer | `game:launch` | `lobby` ou `results`, jeu choisi |
+| Mettre en pause, reprendre | `game:pause`, `game:resume` | `in-game` |
+| Activer le mode développeur | `room:dev-mode` | Tous |
+| Donner le rôle d'hôte, exclure (manette seulement) | `room:transfer-host`, `room:kick` | `lobby` (transfert) ; tous (exclusion) |
+
+La manette lit la liste des jeux à `GET /games/index.json` : `[{ id, name, players }]`, construite par le serveur à partir des manifestes.
 
 ## 10. Synchronisation
 - Le serveur est la source de vérité pour l'état du **salon** (`room:state`).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { manifestSchema } from './manifest.ts';
+import { gameIndexSchema, manifestSchema, toGameIndex } from './manifest.ts';
 
 const manifest = {
   id: 'demo-game',
@@ -70,5 +70,18 @@ describe('manifeste d’un jeu', () => {
       achievements: [achievement, achievement],
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('liste des jeux', () => {
+  it('garde l’id, le nom et le nombre de joueurs, triés par id', () => {
+    const parsed = manifestSchema.parse(manifest);
+    const index = toGameIndex([{ ...parsed, id: 'zebra' }, parsed]);
+    expect(index).toEqual([
+      { id: 'demo-game', name: manifest.name, players: manifest.players },
+      { id: 'zebra', name: manifest.name, players: manifest.players },
+    ]);
+    expect(gameIndexSchema.safeParse(index).success).toBe(true);
+    expect(gameIndexSchema.safeParse([{ id: 'x' }]).success).toBe(false);
   });
 });

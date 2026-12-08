@@ -54,6 +54,8 @@ export interface Room {
   currentGameId: string | null;
   matchId: string | null;
   paused: boolean;
+  // Mode développeur de la console : simulateur, journal, latence (ADR-0020).
+  devMode: boolean;
   nextJoinOrder: number;
   // Disposition affichée sur chaque manette ; le serveur y vérifie les entrées.
   layouts: Map<string, Layout>;
@@ -134,6 +136,7 @@ export class RoomManager {
       currentGameId: null,
       matchId: null,
       paused: false,
+      devMode: false,
       nextJoinOrder: 0,
       layouts: new Map(),
       turnPlayerId: null,
@@ -283,6 +286,7 @@ export class RoomManager {
       state: room.state,
       currentGameId: room.currentGameId,
       paused: room.paused,
+      devMode: room.devMode,
     });
   }
 

@@ -74,6 +74,43 @@ describe('application manette', () => {
     expect(wrapper.get('.app').classes()).not.toContain('haptics-on');
   });
 
+  it("montre le menu d'hôte à l'hôte seulement, et le ferme quand il perd le rôle", async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve({ ok: false } as Response));
+    writeSession(sessionStorage, { code: '12345678', sessionToken: 'token-1' });
+    wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    const socket = sockets.at(-1)!;
+    const opener = () => wrapper!.find(`button[aria-label="Menu d'hôte"]`);
+    expect(opener().exists()).toBe(true);
+
+    await opener().trigger('click');
+    await flushPromises();
+    expect(opener().attributes('aria-expanded')).toBe('true');
+    expect(wrapper.text()).toContain('Liste des jeux indisponible.');
+
+    socket.receive('room:host-changed', { hostPlayerId: 'p2' });
+    await flushPromises();
+    expect(opener().exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Menu d'hôte");
+    expect(document.activeElement).toBe(
+      wrapper.get(`button[aria-label="Options d'accessibilité"]`).element,
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("ferme le menu d'hôte et rend le focus à son bouton", async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve({ ok: false } as Response));
+    writeSession(sessionStorage, { code: '12345678', sessionToken: 'token-1' });
+    wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    const opener = wrapper.get(`button[aria-label="Menu d'hôte"]`);
+    await opener.trigger('click');
+    await opener.trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(opener.element);
+    vi.unstubAllGlobals();
+  });
+
   it('connecte la socket au démarrage et la coupe à la fermeture', () => {
     wrapper = mount(App);
     const socket = sockets.at(-1)!;

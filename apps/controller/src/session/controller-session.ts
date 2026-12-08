@@ -31,6 +31,8 @@ export const PING_TIMEOUT_MS = 3000;
 export const AVATAR = { type: 'preset', id: 'square' } as const;
 
 const sessionAckSchema = ackSchema(responses['room:join']);
+// Les commandes répondent { ok: true, data: {} }, comme room:resume-console.
+const commandAckSchema = ackSchema(responses['room:resume-console']);
 const TIMEOUT = Symbol('timeout');
 
 // Partie de la socket Socket.IO utilisée par la session : un faux objet suffit dans les tests.
@@ -47,6 +49,15 @@ export interface SessionSocket {
 export type SessionPhase = 'join' | 'joining' | 'resuming' | 'joined' | 'replaced';
 type RoomState = ServerPayload<'room:state'>['state'];
 export type ControllerInput = ClientPayload<'controller:input'>;
+// Commandes du menu d'hôte (protocole temps réel, section 9.3).
+export type HostCommand =
+  | 'game:select'
+  | 'game:launch'
+  | 'game:pause'
+  | 'game:resume'
+  | 'room:dev-mode'
+  | 'room:kick'
+  | 'room:transfer-host';
 type Entry = 'ok' | 'refused' | 'no-answer';
 
 export interface SessionOptions {
@@ -81,6 +92,9 @@ export function createControllerSession({
   const players = ref<PublicPlayer[]>([]);
   const hostPlayerId = ref<string | null>(null);
   const roomState = ref<RoomState>('lobby');
+  const currentGameId = ref<string | null>(null);
+  const paused = ref(false);
+  const devMode = ref(false);
   const layout = ref<Layout | null>(null);
   // Valeurs des composants d'affichage, envoyées par le jeu (message privé).
   const privateValues = ref<Record<string, unknown>>({});
@@ -157,6 +171,22 @@ export function createControllerSession({
     socket.emit('message', { v: PROTOCOL_VERSION, type: 'controller:input', payload });
   }
 
+  // Renvoie null si le serveur accepte, sinon le message à afficher.
+  async function command<T extends HostCommand>(
+    type: T,
+    payload: ClientPayload<T>,
+  ): Promise<string | null> {
+    if (!socket.connected) return t.connection.lost;
+    const raw = await later(
+      socket.emitWithAck('message', { v: PROTOCOL_VERSION, type, payload }),
+      SERVER_TIMEOUT_MS,
+    );
+    if (raw === TIMEOUT) return t.notices.noAnswer;
+    const ack = commandAckSchema.safeParse(raw);
+    if (!ack.success) return t.notices.unreadable;
+    return ack.data.ok ? null : ack.data.error.message;
+  }
+
   function sendAccessibility(): void {
     if (!socket.connected || playerId.value === null) return;
     socket.emit('message', {
@@ -179,6 +209,9 @@ export function createControllerSession({
     players.value = [];
     hostPlayerId.value = null;
     roomState.value = 'lobby';
+    currentGameId.value = null;
+    paused.value = false;
+    devMode.value = false;
     setLayout(null);
     phase.value = 'join';
     notice.value = message;
@@ -227,6 +260,9 @@ export function createControllerSession({
         players.value = message.payload.players;
         hostPlayerId.value = message.payload.hostPlayerId;
         roomState.value = message.payload.state;
+        currentGameId.value = message.payload.currentGameId;
+        paused.value = message.payload.paused;
+        devMode.value = message.payload.devMode;
         if (message.payload.state !== 'in-game') setLayout(null);
         break;
       case 'controller:layout':
@@ -328,6 +364,9 @@ export function createControllerSession({
     players,
     hostPlayerId,
     roomState,
+    currentGameId,
+    paused,
+    devMode,
     layout,
     privateValues,
     accessibility,
@@ -337,6 +376,7 @@ export function createControllerSession({
     start,
     join,
     sendInput,
+    command,
     setAccessibility,
     retry,
     checkConnection,

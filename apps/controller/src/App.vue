@@ -5,6 +5,8 @@ import AccessibilityButton from './accessibility/AccessibilityButton.vue';
 import AccessibilityMenu from './accessibility/AccessibilityMenu.vue';
 import { applyAccessibility } from './accessibility/accessibility-options';
 import ConnectionStatus from './components/ConnectionStatus.vue';
+import HostButton from './host/HostButton.vue';
+import HostMenu from './host/HostMenu.vue';
 import { createBeeper, playHaptics } from './device/haptics';
 import {
   isTouchDevice,
@@ -37,15 +39,34 @@ const session = createControllerSession({
 });
 const { phase, connected, code, error, notice, players, playerId, hostPlayerId, roomState } =
   session;
-const { layout, privateValues, accessibility } = session;
+const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode } = session;
 
-const menuOpen = ref(false);
+type Menu = 'accessibility' | 'host';
+const openMenu = ref<Menu | null>(null);
 const menuButton = useTemplateRef<InstanceType<typeof AccessibilityButton>>('menuButton');
+const hostButton = useTemplateRef<InstanceType<typeof HostButton>>('hostButton');
 
+// Le focus revient au bouton qui a ouvert le menu, s'il est encore là.
 async function closeMenu(): Promise<void> {
-  menuOpen.value = false;
+  const closed = openMenu.value;
+  openMenu.value = null;
   await nextTick();
-  (menuButton.value?.$el as HTMLElement | undefined)?.focus();
+  const opener = closed === 'host' ? (hostButton.value ?? menuButton.value) : menuButton.value;
+  (opener?.$el as HTMLElement | undefined)?.focus();
+}
+
+function toggleMenu(menu: Menu): void {
+  if (openMenu.value === menu) void closeMenu();
+  else openMenu.value = menu;
+}
+
+// room:host-changed : le menu d'hôte suit le rôle.
+watch(isHost, (host) => {
+  if (!host && openMenu.value === 'host') void closeMenu();
+});
+
+function setDevMode(enabled: boolean): void {
+  void session.command('room:dev-mode', { enabled });
 }
 
 watch(accessibility, (options) => applyAccessibility(options, document.documentElement), {
@@ -120,23 +141,44 @@ onUnmounted(() => {
   <div class="app" :class="{ 'haptics-on': hapticsVisible }">
     <ConnectionStatus :connected="connected || phase === 'join' || phase === 'replaced'" />
     <header class="app-bar">
+      <HostButton
+        v-if="phase === 'joined' && isHost"
+        ref="hostButton"
+        :aria-expanded="openMenu === 'host'"
+        @click="toggleMenu('host')"
+      />
       <AccessibilityButton
         ref="menuButton"
-        :aria-expanded="menuOpen"
-        @click="menuOpen ? closeMenu() : (menuOpen = true)"
+        :aria-expanded="openMenu === 'accessibility'"
+        @click="toggleMenu('accessibility')"
       />
     </header>
 
-    <main v-if="menuOpen" class="app-content">
+    <main v-if="openMenu === 'accessibility'" class="app-content">
       <AccessibilityMenu
         :options="accessibility"
+        :dev-mode="phase === 'joined' && isHost ? devMode : null"
         @change="session.setAccessibility"
+        @dev-mode="setDevMode"
         @close="closeMenu"
       />
     </main>
 
-    <!-- v-show : le menu ne fait pas perdre la saisie en cours ni l'état de la manette. -->
-    <div v-show="!menuOpen" class="app-content">
+    <main v-else-if="openMenu === 'host'" class="app-content">
+      <HostMenu
+        :players="players"
+        :player-id="playerId"
+        :room-state="roomState"
+        :current-game-id="currentGameId"
+        :paused="paused"
+        :dev-mode="devMode"
+        :run="session.command"
+        @close="closeMenu"
+      />
+    </main>
+
+    <!-- v-show : un menu ne fait pas perdre la saisie en cours ni l'état de la manette. -->
+    <div v-show="openMenu === null" class="app-content">
       <main v-if="phase === 'resuming'" class="page">
         <p role="status">{{ t.resuming }}</p>
       </main>
@@ -166,6 +208,8 @@ onUnmounted(() => {
         :player-id="playerId"
         :host-player-id="hostPlayerId"
         :room-state="roomState"
+        :dev-mode="devMode"
+        @dev-mode="setDevMode"
       />
 
       <JoinView
@@ -189,6 +233,7 @@ onUnmounted(() => {
 .app-bar {
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0 0.75rem;
 }
 /* Remplace la vibration quand le téléphone ne vibre pas. */

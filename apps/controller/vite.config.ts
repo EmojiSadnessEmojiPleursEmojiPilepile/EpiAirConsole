@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
       port: CONTROLLER_DEV_PORT,
       strictPort: true,
       proxy: {
+        // Liste des jeux pour le menu d'hôte (route du serveur).
+        '/games': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/socket.io': {
           target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
           ws: true,

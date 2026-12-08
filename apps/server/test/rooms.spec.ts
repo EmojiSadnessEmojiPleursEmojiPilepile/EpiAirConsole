@@ -36,6 +36,7 @@ describe('création d’un salon', () => {
       state: 'lobby',
       currentGameId: null,
       paused: false,
+      devMode: false,
     });
   });
 

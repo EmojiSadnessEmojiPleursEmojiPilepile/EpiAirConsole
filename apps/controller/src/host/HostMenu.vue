@@ -1,0 +1,237 @@
+<script setup lang="ts">
+import type {
+  ClientPayload,
+  GameIndexEntry,
+  PublicPlayer,
+  ServerPayload,
+} from '@capslock/protocol';
+import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef } from 'vue';
+import { localized, t } from '../i18n/fr';
+import type { HostCommand } from '../session/controller-session';
+import DevModeSwitch from './DevModeSwitch.vue';
+import { fetchGameIndex } from './game-index';
+
+const props = withDefaults(
+  defineProps<{
+    players: PublicPlayer[];
+    playerId: string | null;
+    roomState: ServerPayload<'room:state'>['state'];
+    currentGameId: string | null;
+    paused: boolean;
+    devMode: boolean;
+    run: <T extends HostCommand>(type: T, payload: ClientPayload<T>) => Promise<string | null>;
+    loadGames?: () => Promise<GameIndexEntry[] | null>;
+  }>(),
+  { loadGames: () => fetchGameIndex() },
+);
+const emit = defineEmits<{ close: [] }>();
+
+type Confirmation = { action: 'room:kick' | 'room:transfer-host'; player: PublicPlayer };
+
+const id = useId();
+const title = useTemplateRef<HTMLHeadingElement>('title');
+const confirmButton = useTemplateRef<HTMLButtonElement[]>('confirmButton');
+const games = ref<GameIndexEntry[] | null | 'loading'>('loading');
+const confirming = ref<Confirmation | null>(null);
+const message = ref('');
+const failed = ref(false);
+
+const others = computed(() => props.players.filter((p) => p.playerId !== props.playerId));
+const choosing = computed(() => props.roomState !== 'in-game');
+
+async function send<T extends HostCommand>(type: T, payload: ClientPayload<T>): Promise<void> {
+  const error = await props.run(type, payload);
+  failed.value = error !== null;
+  message.value = error ?? t.host.done;
+}
+
+async function ask(action: Confirmation['action'], player: PublicPlayer): Promise<void> {
+  confirming.value = { action, player };
+  await nextTick();
+  confirmButton.value?.[0]?.focus();
+}
+
+async function confirm(): Promise<void> {
+  const current = confirming.value;
+  if (!current) return;
+  confirming.value = null;
+  await send(current.action, { playerId: current.player.playerId });
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') emit('close');
+}
+
+onMounted(async () => {
+  title.value?.focus();
+  document.addEventListener('keydown', onKeyDown);
+  games.value = await props.loadGames();
+});
+onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
+</script>
+
+<template>
+  <section class="page host-menu" :aria-labelledby="`${id}-title`">
+    <h1 :id="`${id}-title`" ref="title" tabindex="-1">{{ t.host.title }}</h1>
+    <p :role="failed ? 'alert' : 'status'" :class="{ error: failed }">{{ message }}</p>
+
+    <section v-if="choosing" :aria-labelledby="`${id}-game`">
+      <h2 :id="`${id}-game`">{{ t.host.game }}</h2>
+      <p v-if="games === 'loading'">{{ t.host.loadingGames }}</p>
+      <p v-else-if="games === null">{{ t.host.noGames }}</p>
+      <fieldset v-else>
+        <legend>{{ roomState === 'results' ? t.host.changeGame : t.host.chooseGame }}</legend>
+        <label v-for="game in games" :key="game.id" :for="`${id}-${game.id}`" class="option">
+          <input
+            :id="`${id}-${game.id}`"
+            type="radio"
+            :name="`${id}-games`"
+            :checked="currentGameId === game.id"
+            @change="send('game:select', { gameId: game.id })"
+          />
+          <span>
+            {{ localized(game.name) }}
+            <span class="muted">({{ t.host.players(game.players.min, game.players.max) }})</span>
+          </span>
+        </label>
+      </fieldset>
+      <p v-if="currentGameId === null" class="muted">{{ t.host.noGameChosen }}</p>
+      <button v-else class="button" type="button" @click="send('game:launch', {})">
+        {{ roomState === 'results' ? t.host.replay : t.host.launch }}
+      </button>
+    </section>
+
+    <section v-else :aria-labelledby="`${id}-match`">
+      <h2 :id="`${id}-match`">{{ t.host.match }}</h2>
+      <button v-if="paused" class="button" type="button" @click="send('game:resume', {})">
+        {{ t.host.resume }}
+      </button>
+      <button v-else class="button" type="button" @click="send('game:pause', {})">
+        {{ t.host.pause }}
+      </button>
+    </section>
+
+    <section v-if="roomState === 'lobby'" :aria-labelledby="`${id}-players`">
+      <h2 :id="`${id}-players`">{{ t.host.roomPlayers }}</h2>
+      <p v-if="others.length === 0" class="muted">{{ t.host.noOtherPlayer }}</p>
+      <ul class="players">
+        <li v-for="player in others" :key="player.playerId" class="panel player">
+          <p class="name">{{ player.nickname }}</p>
+          <div v-if="confirming?.player.playerId === player.playerId" class="actions">
+            <p class="full">
+              {{
+                confirming.action === 'room:kick'
+                  ? t.host.confirmKick(player.nickname)
+                  : t.host.confirmMakeHost(player.nickname)
+              }}
+            </p>
+            <button ref="confirmButton" class="button danger" type="button" @click="confirm">
+              {{ t.host.confirm }}
+            </button>
+            <button class="button secondary" type="button" @click="confirming = null">
+              {{ t.host.cancel }}
+            </button>
+          </div>
+          <div v-else class="actions">
+            <button
+              v-if="player.status === 'connected'"
+              class="button secondary"
+              type="button"
+              @click="ask('room:transfer-host', player)"
+            >
+              {{ t.host.makeHost(player.nickname) }}
+            </button>
+            <button class="button danger" type="button" @click="ask('room:kick', player)">
+              {{ t.host.kick(player.nickname) }}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <DevModeSwitch :enabled="devMode" @change="send('room:dev-mode', { enabled: $event })" />
+
+    <button class="button" type="button" @click="emit('close')">{{ t.host.close }}</button>
+  </section>
+</template>
+
+<style scoped>
+h1:focus {
+  outline: none;
+}
+h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+}
+section > section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.error {
+  color: var(--alert);
+  font-weight: 700;
+}
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+}
+legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--touch-target-min);
+  padding: 0 0.75rem;
+  border: 2px solid var(--text-muted);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+.option:has(input:checked) {
+  border-color: var(--focus);
+}
+input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--focus);
+}
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.name {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.actions .button {
+  flex: 1 1 10rem;
+}
+.full {
+  flex-basis: 100%;
+  margin: 0;
+}
+.secondary {
+  background: var(--color-poison-violet);
+}
+.danger {
+  background: var(--color-dried-blood);
+}
+</style>

@@ -19,6 +19,7 @@ const OPEN_TYPES: ReadonlySet<ClientMessageType> = new Set([
 
 // Gestion de la console : depuis la console ou la manette de l'hôte.
 const MANAGEMENT_TYPES: ReadonlySet<ClientMessageType> = new Set([
+  'room:dev-mode',
   'game:select',
   'game:launch',
   'game:pause',

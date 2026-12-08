@@ -30,7 +30,14 @@ const layout = {
 };
 
 function roomState(state: 'lobby' | 'in-game' | 'results') {
-  return { players: [player], hostPlayerId: 'p1', state, currentGameId: null, paused: false };
+  return {
+    players: [player],
+    hostPlayerId: 'p1',
+    state,
+    currentGameId: null,
+    paused: false,
+    devMode: false,
+  };
 }
 
 let socket: FakeSocket;
@@ -250,6 +257,50 @@ describe('messages du serveur', () => {
     await session.join(CODE, 'Zoé');
     return session;
   }
+
+  it('suit le jeu choisi, la pause et le mode développeur', async () => {
+    const session = await joinedSession();
+    socket.receive('room:state', {
+      ...roomState('in-game'),
+      currentGameId: 'demo',
+      paused: true,
+      devMode: true,
+    });
+    expect(session.currentGameId.value).toBe('demo');
+    expect(session.paused.value).toBe(true);
+    expect(session.devMode.value).toBe(true);
+    socket.receive('room:closed', { reason: 'inactive' });
+    expect(session.devMode.value).toBe(false);
+    expect(session.currentGameId.value).toBeNull();
+  });
+
+  it("envoie une commande d'hôte et rend le refus du serveur", async () => {
+    const session = await joinedSession();
+    socket.answer = () => ({ ok: true, data: {} });
+    expect(await session.command('room:dev-mode', { enabled: true })).toBeNull();
+    expect(socket.sent.at(-1)).toEqual({
+      v: 1,
+      type: 'room:dev-mode',
+      payload: { enabled: true },
+    });
+    socket.answer = () => ({ ok: false, error: { code: 'forbidden', message: 'Non.' } });
+    expect(await session.command('game:launch', {})).toBe('Non.');
+    socket.answer = () => 'illisible';
+    expect(await session.command('game:pause', {})).toBe('Réponse du serveur illisible.');
+    socket.drop('transport close');
+    expect(await session.command('game:resume', {})).toBe(
+      'Connexion perdue. Reconnexion en cours…',
+    );
+  });
+
+  it("dit quand le serveur ne répond pas à une commande d'hôte", async () => {
+    const session = await joinedSession();
+    vi.useFakeTimers();
+    socket.answer = () => new Promise(() => undefined);
+    const pending = session.command('game:launch', {});
+    await vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS);
+    expect(await pending).toBe("Le serveur n'a pas répondu. Réessaie.");
+  });
 
   it("met à jour les joueurs et l'hôte avec room:state", async () => {
     const session = await joinedSession();

@@ -51,6 +51,7 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
   'room:leave': { valid: {}, invalid: null },
   'room:kick': { valid: { playerId: 'p2' }, invalid: { playerId: '' } },
   'room:transfer-host': { valid: { playerId: 'p2' }, invalid: {} },
+  'room:dev-mode': { valid: { enabled: true }, invalid: { enabled: 'oui' } },
   'game:select': { valid: { gameId: 'demo-game' }, invalid: { gameId: 'Demo Game' } },
   'game:launch': { valid: {}, invalid: 'go' },
   'game:set-controller': {
@@ -96,6 +97,7 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
       state: 'lobby',
       currentGameId: null,
       paused: false,
+      devMode: false,
     },
     invalid: {
       players: [player],
@@ -103,6 +105,7 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
       state: 'paused',
       currentGameId: null,
       paused: false,
+      devMode: false,
     },
   },
   'room:player-joined': { valid: { player }, invalid: { player: { ...player, color: 8 } } },

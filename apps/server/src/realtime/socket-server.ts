@@ -263,6 +263,15 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       reply.ok();
     },
 
+    'room:dev-mode': (socket, payload, reply) => {
+      const room = roomOf(socket);
+      if (room.devMode !== payload.enabled) {
+        room.devMode = payload.enabled;
+        rooms.broadcastState(room);
+      }
+      reply.ok();
+    },
+
     // Les droits et la cohérence sont déjà vérifiés par validation.ts.
     'game:select': (socket, payload, reply) =>
       answer(reply, matches.select(roomOf(socket), payload.gameId)),

@@ -5,8 +5,11 @@ import AccessibilityMenu from './AccessibilityMenu.vue';
 
 let wrapper: ReturnType<typeof setup> | undefined;
 
-function setup(options: AccessibilityOptions = DEFAULT_ACCESSIBILITY_OPTIONS) {
-  return mount(AccessibilityMenu, { props: { options }, attachTo: document.body });
+function setup(
+  options: AccessibilityOptions = DEFAULT_ACCESSIBILITY_OPTIONS,
+  devMode: boolean | null = null,
+) {
+  return mount(AccessibilityMenu, { props: { options, devMode }, attachTo: document.body });
 }
 
 afterEach(() => wrapper?.unmount());
@@ -60,6 +63,15 @@ describe("menu des options d'accessibilité", () => {
     expect((control('Grande').element as HTMLInputElement).checked).toBe(true);
     expect((control('Sans vibration').element as HTMLInputElement).checked).toBe(true);
     expect((control('Mode lent').element as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("montre le mode développeur à l'hôte seulement", async () => {
+    wrapper = setup();
+    expect(wrapper.text()).not.toContain('Mode développeur');
+    wrapper.unmount();
+    wrapper = setup(DEFAULT_ACCESSIBILITY_OPTIONS, false);
+    await control('Mode développeur').setValue(true);
+    expect(wrapper.emitted('dev-mode')).toEqual([[true]]);
   });
 
   it('se ferme avec le bouton ou la touche Échap', async () => {

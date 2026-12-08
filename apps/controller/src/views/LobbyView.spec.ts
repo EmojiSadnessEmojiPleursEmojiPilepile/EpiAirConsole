@@ -10,7 +10,7 @@ const players = [
 
 function setup(roomState: 'lobby' | 'in-game' | 'results' = 'lobby', hostPlayerId = 'p1') {
   return mount(LobbyView, {
-    props: { players: [...players], playerId: 'p1', hostPlayerId, roomState },
+    props: { players: [...players], playerId: 'p1', hostPlayerId, roomState, devMode: false },
   });
 }
 
@@ -24,6 +24,13 @@ describe('salon', () => {
   it("dit au joueur qu'il est l'hôte", () => {
     expect(setup().text()).toContain("Tu es l'hôte du salon.");
     expect(setup('lobby', 'p2').text()).not.toContain("Tu es l'hôte du salon.");
+  });
+
+  it("donne le mode développeur à l'hôte seulement", async () => {
+    const host = setup();
+    await host.get('input[type="checkbox"]').setValue(true);
+    expect(host.emitted('dev-mode')).toEqual([[true]]);
+    expect(setup('lobby', 'p2').find('input[type="checkbox"]').exists()).toBe(false);
   });
 
   it.each([

@@ -61,3 +61,15 @@ export const manifestSchema = z.strictObject({
   credits: relativePathSchema,
 });
 export type Manifest = z.infer<typeof manifestSchema>;
+
+// Liste des jeux servie par GET /games/index.json : la manette de l'hôte y choisit le jeu.
+export const GAME_INDEX_PATH = '/games/index.json';
+export const gameIndexEntrySchema = manifestSchema.pick({ id: true, name: true, players: true });
+export const gameIndexSchema = z.array(gameIndexEntrySchema);
+export type GameIndexEntry = z.infer<typeof gameIndexEntrySchema>;
+
+export function toGameIndex(manifests: Iterable<Manifest>): GameIndexEntry[] {
+  return [...manifests]
+    .map(({ id, name, players }) => ({ id, name, players }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
