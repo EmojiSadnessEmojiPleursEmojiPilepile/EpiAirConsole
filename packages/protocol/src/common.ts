@@ -38,6 +38,16 @@ export const accessibilityOptionsSchema = z.object({
 });
 export type AccessibilityOptions = z.infer<typeof accessibilityOptionsSchema>;
 
+// Toutes les options désactivées : le joueur ne les a pas encore choisies sur sa manette.
+export const DEFAULT_ACCESSIBILITY_OPTIONS: AccessibilityOptions = {
+  colorblindMode: 'none',
+  textSize: 'normal',
+  slowMode: false,
+  soundCaptions: false,
+  noFlashing: false,
+  noVibration: false,
+};
+
 export const publicPlayerSchema = z.object({
   playerId: idSchema,
   nickname: nicknameSchema,

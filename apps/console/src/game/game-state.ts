@@ -1,4 +1,5 @@
 import {
+  DEFAULT_ACCESSIBILITY_OPTIONS,
   protocolErrorSchema,
   type AccessibilityOptions,
   type Ack,
@@ -8,15 +9,7 @@ import {
 
 export const ASSETS_URL = '/assets/bank/';
 
-// Toutes les options désactivées : le joueur ne les a pas encore choisies sur sa manette.
-export const DEFAULT_ACCESSIBILITY: AccessibilityOptions = {
-  colorblindMode: 'none',
-  textSize: 'normal',
-  slowMode: false,
-  soundCaptions: false,
-  noFlashing: false,
-  noVibration: false,
-};
+export const DEFAULT_ACCESSIBILITY: AccessibilityOptions = DEFAULT_ACCESSIBILITY_OPTIONS;
 
 export function buildGameState(room: {
   players: readonly PublicPlayer[];
