@@ -2,6 +2,7 @@
 import type { PublicPlayer, ServerPayload } from '@capslock/protocol';
 import { computed } from 'vue';
 import PlayerAvatar from '../components/PlayerAvatar.vue';
+import DevModeSwitch from '../host/DevModeSwitch.vue';
 import { t } from '../i18n/fr';
 
 const props = defineProps<{
@@ -9,7 +10,9 @@ const props = defineProps<{
   playerId: string | null;
   hostPlayerId: string | null;
   roomState: ServerPayload<'room:state'>['state'];
+  devMode: boolean;
 }>();
+const emit = defineEmits<{ 'dev-mode': [enabled: boolean] }>();
 
 const me = computed(() => props.players.find((p) => p.playerId === props.playerId) ?? null);
 function tags(player: PublicPlayer): string[] {
@@ -35,7 +38,10 @@ const status = computed(() => {
       <PlayerAvatar :color="me.color" />
       <p class="me-name">{{ me.nickname }}</p>
     </div>
-    <p v-if="playerId !== null && playerId === hostPlayerId">{{ t.lobby.youAreHost }}</p>
+    <template v-if="playerId !== null && playerId === hostPlayerId">
+      <p>{{ t.lobby.youAreHost }}</p>
+      <DevModeSwitch :enabled="devMode" @change="emit('dev-mode', $event)" />
+    </template>
     <p role="status">{{ status }}</p>
 
     <section aria-labelledby="players-title">
