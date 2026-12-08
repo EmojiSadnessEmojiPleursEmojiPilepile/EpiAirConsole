@@ -1,0 +1,17 @@
+{
+  "name": "@capslock/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./palette.css": "./src/palette.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@capslock/protocol": "*",
+    "@types/node": "^26.6.11",
+    "typescript": "~6.0.3"
+  }
+}

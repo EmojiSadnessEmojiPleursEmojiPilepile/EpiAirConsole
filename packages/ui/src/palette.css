@@ -1,0 +1,14 @@
+/* Palette validée de la direction artistique. Les applications lisent ces variables, jamais les valeurs. */
+:root {
+  --color-abyss: #0b0608;
+  --color-night-purple: #1c0a26;
+  --color-dried-blood: #4a0a12;
+  --color-blood-red: #b00016;
+  --color-ember-red: #ff3b4e;
+  --color-dull-magenta: #a3236b;
+  --color-poison-violet: #5b1a8c;
+  --color-mist: #b8a9b4;
+  --color-bone: #f3ece4;
+  --color-flame: #ff5a1f;
+  --color-toxic-green: #9dff3a;
+}
