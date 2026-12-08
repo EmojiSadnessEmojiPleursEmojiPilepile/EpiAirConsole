@@ -91,6 +91,14 @@ export class MatchManager {
     return done;
   }
 
+  // Demande de l'hôte : arrête la partie ou quitte les résultats. Le jeu choisi reste choisi.
+  quit(room: Room): Result<null> {
+    if (room.state === 'lobby') return fail('invalid-state', 'Le salon est déjà au lobby.');
+    this.reset(room, 'lobby');
+    this.rooms.broadcastState(room);
+    return done;
+  }
+
   private reset(room: Room, state: Room['state']): void {
     room.state = state;
     room.paused = false;

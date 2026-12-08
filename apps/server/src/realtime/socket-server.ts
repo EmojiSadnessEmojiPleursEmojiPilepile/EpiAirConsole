@@ -306,6 +306,8 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     'game:resume': (socket, _payload, reply) =>
       answer(reply, matches.setPaused(roomOf(socket), false)),
 
+    'game:quit': (socket, _payload, reply) => answer(reply, matches.quit(roomOf(socket))),
+
     'game:end': (socket, _payload, reply) =>
       answer(reply, matches.finish(roomOf(socket), 'results')),
 
