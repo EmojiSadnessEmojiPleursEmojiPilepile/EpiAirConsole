@@ -1,5 +1,5 @@
 # Intégration continue : contrôles lancés à chaque PR vers dev ou main.
-# Les jobs typecheck, e2e et build viendront avec leurs outils.
+# Les jobs typecheck et build viendront avec leurs outils.
 name: CI
 
 on:
@@ -65,3 +65,18 @@ jobs:
       - run: npm ci
       - name: Lance les tests unitaires avec la couverture
         run: npm test -- --coverage
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Installe Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Lance les tests de bout en bout sur mobiles émulés
+        run: npm run test:e2e
