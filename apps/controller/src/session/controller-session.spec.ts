@@ -1,0 +1,354 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../i18n/fr';
+import {
+  AVATAR,
+  PING_TIMEOUT_MS,
+  SERVER_TIMEOUT_MS,
+  createControllerSession,
+} from './controller-session';
+import { FakeSocket, MemoryStorage } from './fake-socket';
+import { SESSION_STORAGE_KEY, readSession, writeSession } from './session-storage';
+
+const CODE = '12345678';
+const joined = { ok: true, data: { playerId: 'p1', sessionToken: 'token-1', isHost: true } };
+
+const player = {
+  playerId: 'p1',
+  nickname: 'Zoé',
+  avatar: AVATAR,
+  color: 2,
+  status: 'connected',
+  simulated: false,
+};
+
+const layout = {
+  id: 'main',
+  orientation: 'portrait',
+  components: [{ id: 'jump', kind: 'button', area: 'center', label: { fr: 'Sauter', en: 'Jump' } }],
+};
+
+function roomState(state: 'lobby' | 'in-game' | 'results') {
+  return { players: [player], hostPlayerId: 'p1', state, currentGameId: null, paused: false };
+}
+
+let socket: FakeSocket;
+let storage: MemoryStorage;
+
+function setup(initialCode = '') {
+  return createControllerSession({ socket, storage, initialCode });
+}
+
+beforeEach(() => {
+  socket = new FakeSocket();
+  storage = new MemoryStorage();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('rejoindre un salon', () => {
+  it('préremplit le code lu dans le QR code', () => {
+    const session = setup('1234 5678');
+    expect(session.code.value).toBe(CODE);
+    expect(session.phase.value).toBe('join');
+  });
+
+  it("envoie room:join avec l'avatar unique et range le jeton", async () => {
+    socket.answer = () => joined;
+    const session = setup();
+    session.start();
+
+    expect(await session.join('1234 5678', '  Zoé ')).toBe(true);
+
+    expect(socket.sent).toEqual([
+      {
+        v: 1,
+        type: 'room:join',
+        payload: { code: CODE, nickname: 'Zoé', avatar: AVATAR, simulated: false },
+      },
+    ]);
+    expect(readSession(storage)).toEqual({ code: CODE, sessionToken: 'token-1' });
+    expect(session.phase.value).toBe('joined');
+    expect(session.isHost.value).toBe(true);
+  });
+
+  it('refuse un code incomplet sans rien envoyer', async () => {
+    const session = setup();
+    expect(await session.join('1234', 'Zoé')).toBe(false);
+    expect(session.error.value).toBe(t.join.invalidCode);
+    expect(socket.sent).toEqual([]);
+  });
+
+  it('refuse un pseudo trop court sans rien envoyer', async () => {
+    const session = setup();
+    expect(await session.join(CODE, ' Z ')).toBe(false);
+    expect(session.error.value).toBe(t.join.invalidNickname);
+    expect(socket.sent).toEqual([]);
+  });
+
+  it("affiche l'erreur du serveur et reste sur l'écran pour rejoindre", async () => {
+    socket.answer = () => ({
+      ok: false,
+      error: { code: 'room-not-found', message: 'Aucun salon ouvert.' },
+    });
+    const session = setup();
+    expect(await session.join(CODE, 'Zoé')).toBe(false);
+    expect(session.error.value).toBe('Aucun salon ouvert.');
+    expect(session.phase.value).toBe('join');
+    expect(storage.items.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+
+  it('signale une réponse illisible', async () => {
+    socket.answer = () => ({ ok: true });
+    const session = setup();
+    expect(await session.join(CODE, 'Zoé')).toBe(false);
+    expect(session.error.value).toBe(t.notices.unreadable);
+  });
+
+  it('abandonne quand le serveur ne répond pas', async () => {
+    vi.useFakeTimers();
+    socket.connect();
+    socket.emitWithAck = () => new Promise(() => {});
+    const session = setup();
+    const result = session.join(CODE, 'Zoé');
+    await vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS);
+    expect(await result).toBe(false);
+    expect(session.error.value).toBe(t.notices.noAnswer);
+    expect(session.phase.value).toBe('join');
+  });
+
+  it('abandonne quand la connexion au serveur échoue', async () => {
+    vi.useFakeTimers();
+    socket.connectOnRequest = false;
+    const session = setup();
+    const result = session.join(CODE, 'Zoé');
+    await vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS);
+    expect(await result).toBe(false);
+    expect(session.error.value).toBe(t.notices.noAnswer);
+  });
+
+  it("reprend la session gardée au lieu d'en créer une autre", async () => {
+    writeSession(storage, { code: CODE, sessionToken: 'token-1' });
+    socket.answer = () => joined;
+    socket.connect();
+    const session = setup();
+    expect(await session.join(CODE, 'Zoé')).toBe(true);
+    expect(socket.sent.map((m) => m.type)).toEqual(['room:resume']);
+  });
+
+  it('rejoint de nouveau quand la session gardée a expiré', async () => {
+    writeSession(storage, { code: CODE, sessionToken: 'token-old' });
+    socket.answer = ({ type }) =>
+      type === 'room:resume'
+        ? { ok: false, error: { code: 'unauthorized', message: 'Session inconnue.' } }
+        : joined;
+    socket.connect();
+    const session = setup();
+    expect(await session.join(CODE, 'Zoé')).toBe(true);
+    expect(socket.sent.map((m) => m.type)).toEqual(['room:resume', 'room:join']);
+    expect(readSession(storage)?.sessionToken).toBe('token-1');
+  });
+});
+
+describe('reprise de la session', () => {
+  it('envoie room:resume au chargement quand un jeton est gardé', async () => {
+    writeSession(storage, { code: CODE, sessionToken: 'token-1' });
+    socket.answer = () => joined;
+    const session = setup(CODE);
+    session.start();
+    expect(session.phase.value).toBe('resuming');
+    await vi.waitFor(() => expect(session.phase.value).toBe('joined'));
+    expect(socket.sent[0]).toEqual({
+      v: 1,
+      type: 'room:resume',
+      payload: { code: CODE, sessionToken: 'token-1' },
+    });
+  });
+
+  it('ignore le jeton gardé quand le QR code donne un autre salon', () => {
+    writeSession(storage, { code: CODE, sessionToken: 'token-1' });
+    const session = setup('87654321');
+    session.start();
+    expect(session.phase.value).toBe('join');
+    expect(socket.sent).toEqual([]);
+  });
+
+  it('renvoie à l’écran pour rejoindre quand le serveur refuse la reprise', async () => {
+    writeSession(storage, { code: CODE, sessionToken: 'token-1' });
+    socket.answer = () => ({ ok: false, error: { code: 'unauthorized', message: 'Expirée.' } });
+    const session = setup();
+    session.start();
+    await vi.waitFor(() => expect(session.phase.value).toBe('join'));
+    expect(session.notice.value).toBe(t.notices.sessionLost);
+    expect(storage.items.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+
+  it('garde le jeton quand le serveur ne répond pas à la reprise', async () => {
+    vi.useFakeTimers();
+    writeSession(storage, { code: CODE, sessionToken: 'token-1' });
+    socket.emitWithAck = () => new Promise(() => {});
+    const session = setup();
+    session.start();
+    await vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS);
+    expect(session.phase.value).toBe('join');
+    expect(readSession(storage)).not.toBeNull();
+  });
+
+  it('envoie room:resume après une coupure du réseau', async () => {
+    socket.answer = () => joined;
+    const session = setup();
+    await session.join(CODE, 'Zoé');
+    socket.drop('transport close');
+    expect(session.connected.value).toBe(false);
+
+    socket.connect();
+    await vi.waitFor(() => expect(socket.sent.at(-1)?.type).toBe('room:resume'));
+    expect(session.connected.value).toBe(true);
+    expect(session.phase.value).toBe('joined');
+  });
+
+  it('passe en manette remplacée quand un autre onglet reprend la session', async () => {
+    socket.answer = () => joined;
+    const session = setup();
+    await session.join(CODE, 'Zoé');
+    socket.drop('io server disconnect');
+    expect(session.phase.value).toBe('replaced');
+
+    session.retry();
+    await vi.waitFor(() => expect(session.phase.value).toBe('joined'));
+    expect(socket.sent.at(-1)?.type).toBe('room:resume');
+  });
+
+  it('ne fait rien quand on demande de reprendre une manette active', () => {
+    const session = setup();
+    session.retry();
+    expect(session.phase.value).toBe('join');
+  });
+});
+
+describe('messages du serveur', () => {
+  async function joinedSession() {
+    socket.answer = () => joined;
+    const session = setup();
+    await session.join(CODE, 'Zoé');
+    return session;
+  }
+
+  it("met à jour les joueurs et l'hôte avec room:state", async () => {
+    const session = await joinedSession();
+    socket.receive('room:state', { ...roomState('lobby'), hostPlayerId: 'p2' });
+    expect(session.players.value).toEqual([player]);
+    expect(session.hostPlayerId.value).toBe('p2');
+    expect(session.isHost.value).toBe(false);
+  });
+
+  it('affiche la disposition reçue par controller:layout', async () => {
+    const session = await joinedSession();
+    socket.receive('room:state', roomState('in-game'));
+    socket.receive('controller:layout', { layout });
+    expect(session.layout.value).toEqual(layout);
+  });
+
+  it('oublie la disposition à la fin de la partie', async () => {
+    const session = await joinedSession();
+    socket.receive('controller:layout', { layout });
+    socket.receive('room:state', roomState('results'));
+    expect(session.layout.value).toBeNull();
+    expect(session.roomState.value).toBe('results');
+  });
+
+  it("suit le changement d'hôte", async () => {
+    const session = await joinedSession();
+    socket.receive('room:host-changed', { hostPlayerId: 'p9' });
+    expect(session.hostPlayerId.value).toBe('p9');
+  });
+
+  it('revient à l’écran pour rejoindre quand le joueur est exclu', async () => {
+    const session = await joinedSession();
+    socket.receive('room:player-left', { playerId: 'p1', reason: 'kicked' });
+    expect(session.phase.value).toBe('join');
+    expect(session.notice.value).toBe(t.notices.kicked);
+    expect(storage.items.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+
+  it('prévient le joueur quand sa place a expiré', async () => {
+    const session = await joinedSession();
+    socket.receive('room:player-left', { playerId: 'p1', reason: 'timeout' });
+    expect(session.notice.value).toBe(t.notices.expired);
+  });
+
+  it("ignore le départ d'un autre joueur", async () => {
+    const session = await joinedSession();
+    socket.receive('room:player-left', { playerId: 'p2', reason: 'left' });
+    expect(session.phase.value).toBe('joined');
+  });
+
+  it('revient à l’écran pour rejoindre quand le salon ferme', async () => {
+    const session = await joinedSession();
+    socket.receive('room:closed', { reason: 'console-gone' });
+    expect(session.phase.value).toBe('join');
+    expect(session.notice.value).toBe(t.notices.closed);
+    expect(session.code.value).toBe(CODE);
+  });
+
+  it("affiche le message d'un refus du serveur", async () => {
+    const session = await joinedSession();
+    socket.receive('error', { code: 'rate-limited', message: 'Ralentis.' });
+    expect(session.error.value).toBe('Ralentis.');
+  });
+
+  it('ignore un message invalide', async () => {
+    const session = await joinedSession();
+    socket.receive('room:state', { players: 'personne' });
+    expect(session.players.value).toEqual([]);
+  });
+});
+
+describe('vérification au retour au premier plan', () => {
+  it('reconnecte une socket coupée', async () => {
+    const session = setup();
+    await session.checkConnection();
+    expect(socket.connected).toBe(true);
+  });
+
+  it('garde une socket qui répond au ping', async () => {
+    socket.connect();
+    socket.emit = (_event, message) => {
+      socket.sent.push(message);
+      socket.receive('net:pong', { clientTime: 1, serverTime: 2 });
+    };
+    const disconnect = vi.spyOn(socket, 'disconnect');
+    const session = setup();
+    await session.checkConnection();
+    expect(socket.sent[0]?.type).toBe('net:ping');
+    expect(disconnect).not.toHaveBeenCalled();
+  });
+
+  it('relance une socket qui ne répond plus', async () => {
+    vi.useFakeTimers();
+    socket.connect();
+    const disconnect = vi.spyOn(socket, 'disconnect');
+    const session = setup();
+    const check = session.checkConnection();
+    await vi.advanceTimersByTimeAsync(PING_TIMEOUT_MS);
+    await check;
+    expect(disconnect).toHaveBeenCalled();
+    expect(socket.connected).toBe(true);
+  });
+
+  it('ne reconnecte pas une manette remplacée', async () => {
+    socket.answer = () => joined;
+    const session = setup();
+    await session.join(CODE, 'Zoé');
+    socket.drop('io server disconnect');
+    await session.checkConnection();
+    expect(socket.connected).toBe(false);
+  });
+
+  it('coupe la socket à la fermeture de la page', () => {
+    socket.connect();
+    setup().stop();
+    expect(socket.connected).toBe(false);
+  });
+});

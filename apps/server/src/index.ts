@@ -32,12 +32,13 @@ const players = new Map<WebSocket, string>(); // socket → pseudo
 const messages: ChatMessage[] = [];
 let nextMessageId = 1;
 
-// ---------- Fichiers statiques : console, SDK (/sdk/v<protocole>/) et jeux (/games/<id>/) ----------
+// ---------- Fichiers statiques : console, manette (/controller/), SDK (/sdk/v<protocole>/) et jeux (/games/<id>/) ----------
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const GAMES_DIR = fromHere('../../../games');
 const httpServer = createServer(
   createStaticHandler({
     console: fromHere('../../console/dist'),
+    controller: fromHere('../../controller/dist'),
     sdk: {
       screen: fromHere('../../../packages/sdk-screen/dist'),
       controller: fromHere('../../../packages/sdk-controller/dist'),

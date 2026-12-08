@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "predev": "npm run build -w @capslock/sdk-screen -w @capslock/sdk-controller",
-    "dev": "concurrently --names server,console --prefix-colors blue,magenta --kill-others-on-fail \"npm run dev -w @capslock/server\" \"npm run dev -w @capslock/console\"",
+    "dev": "concurrently --names server,console,controller --prefix-colors blue,magenta,green --kill-others-on-fail \"npm run dev -w @capslock/server\" \"npm run dev -w @capslock/console\" \"npm run dev -w @capslock/controller\"",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
