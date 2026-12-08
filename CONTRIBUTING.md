@@ -157,6 +157,7 @@ closes #<numéro-issue>
 | `npm test -- --coverage` | Lance les tests et mesure la couverture du code |
 | `npm run test:watch` | Relance les tests à chaque modification du code |
 | `npm run test:e2e` | Lance les tests de bout en bout |
+| `npm run test:all` | Lance tous les tests en une seule commande |
 
 
 ## Tests

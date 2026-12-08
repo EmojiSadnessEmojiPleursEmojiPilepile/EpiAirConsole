@@ -38,7 +38,7 @@ flowchart LR
 | `format` | `npm run format:check` (Prettier) | Oui |
 | `typecheck` | `npm run typecheck` | Oui |
 | `test` | `npm test -- --coverage` (plateforme, SDK, jeux, manette) | Oui |
-| `e2e` | `npx playwright install --with-deps` puis `npm run test:e2e` (inclut axe) | Oui |
+| `e2e` | `npx playwright install --with-deps chromium` puis `npm run test:e2e` (inclut axe) | Oui |
 | `build` | `npm run build` | Oui |
 
 Les jobs `lint`, `format` et `typecheck` tournent en parallèle. `test`, `e2e` et `build` aussi. Cache npm activé.

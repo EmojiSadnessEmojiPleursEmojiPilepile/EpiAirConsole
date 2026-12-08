@@ -383,7 +383,7 @@ Le simulateur affiche la vraie application manette dans des iframes, une par man
 
 | Élément | Comportement |
 |---|---|
-| Ajout d'une manette | Le bouton « Ajouter une manette » ouvre `/controller?room=<code>&sim=<n>` dans une iframe. La manette rejoint le salon de cette console. |
+| Ajout d'une manette | Le bouton « Ajouter une manette » ouvre `/controller/?room=<code>&sim=<n>` dans une iframe. La manette rejoint le salon de cette console. |
 | Connexion | Chaque manette simulée est un vrai client Socket.IO. Ses messages passent par le serveur et sa validation. |
 | Session | Le jeton de session est rangé sous une clé propre à l'emplacement `sim`. Un rechargement garde chaque joueur. |
 | Capteurs | Des curseurs remplacent l'inclinaison. |
