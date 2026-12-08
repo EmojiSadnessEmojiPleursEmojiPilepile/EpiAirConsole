@@ -47,8 +47,14 @@ interface Reply {
   error(code: ProtocolError['code'], message: string): void;
 }
 
+// receivedAt : performance.now() à l'arrivée du message, avant toute vérification.
 type Handlers = {
-  [T in ClientMessageType]?: (socket: Socket, payload: ClientPayload<T>, reply: Reply) => void;
+  [T in ClientMessageType]?: (
+    socket: Socket,
+    payload: ClientPayload<T>,
+    reply: Reply,
+    receivedAt: number,
+  ) => void;
 };
 
 function envelope<T extends ServerMessageType>(type: T, payload: ServerPayload<T>) {
@@ -123,6 +129,8 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
   const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
   const floodLimits = { ...DEFAULT_FLOOD_LIMITS, ...options.flood };
+  // Dernier temps de traitement d'une entrée, par joueur (mesure de la latence).
+  const inputServerMs = new Map<string, number>();
 
   function senderOf(socket: Socket): Sender {
     const { code, playerId } = dataOf(socket);
@@ -184,6 +192,14 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   const handlers: Handlers = {
     'net:ping': (socket, payload) => {
       send(socket, 'net:pong', { clientTime: payload.clientTime, serverTime: Date.now() });
+      // En mode développeur, la console reçoit l'aller-retour de chaque manette.
+      const { room, playerId } = senderOf(socket);
+      if (payload.rtt === undefined || !room?.devMode || playerId === undefined) return;
+      notify(room, { to: 'console' }, 'net:latency', {
+        playerId,
+        rtt: payload.rtt,
+        serverMs: inputServerMs.get(playerId) ?? 0,
+      });
     },
 
     'room:create': (socket, _payload, reply) => {
@@ -301,13 +317,14 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     // Les succès seront enregistrés avec les comptes ; le message est accepté dès maintenant.
     'game:achievement': (_socket, _payload, reply) => reply.ok(),
 
-    'controller:input': (socket, payload, reply) => {
+    'controller:input': (socket, payload, reply, receivedAt) => {
       const playerId = dataOf(socket).playerId!;
       notify(roomOf(socket), { to: 'console' }, 'game:input', {
         ...payload,
         playerId,
         t: Date.now(),
       });
+      inputServerMs.set(playerId, Math.round((performance.now() - receivedAt) * 100) / 100);
       reply.ok();
     },
 
@@ -367,13 +384,16 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     const room = code === undefined ? undefined : rooms.get(code);
     detach(socket);
     if (!room) return;
-    if (playerId !== undefined) rooms.disconnect(room, playerId);
-    else rooms.disconnectConsole(room);
+    if (playerId !== undefined) {
+      inputServerMs.delete(playerId);
+      rooms.disconnect(room, playerId);
+    } else rooms.disconnectConsole(room);
   }
 
   function listen(socket: Socket, allowed: readonly ClientMessageType[], limited: boolean): void {
     const bucket = limited ? new TokenBucket(floodLimits) : null;
     socket.on(MESSAGE_EVENT, (raw: unknown, ack?: unknown) => {
+      const receivedAt = performance.now();
       const reply = makeReply(socket, typeof ack === 'function' ? (ack as AckCallback) : undefined);
       const taken = bucket?.take() ?? 'ok';
       if (taken === 'cut') return void socket.disconnect(true);
@@ -393,11 +413,11 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       const filtered = filterPayload(type, payload, sender);
       if (!filtered.ok) return reply.error(filtered.error.code, filtered.error.message);
       const handler = handlers[type] as
-        ((socket: Socket, payload: unknown, reply: Reply) => void) | undefined;
+        ((socket: Socket, payload: unknown, reply: Reply, receivedAt: number) => void) | undefined;
       if (!handler) {
         return reply.error('unknown-type', `${type} n'est pas encore géré par le serveur.`);
       }
-      handler(socket, filtered.payload, reply);
+      handler(socket, filtered.payload, reply, receivedAt);
     });
     socket.on('disconnect', () => onDisconnect(socket));
   }
