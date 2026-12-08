@@ -48,6 +48,8 @@ export const clientMessages = {
   'game:turn': playerRef,
   'game:pause': empty,
   'game:resume': empty,
+  // Arrête la partie en cours ou quitte l'écran des résultats : retour au salon.
+  'game:quit': empty,
   'game:end': z.object({
     results: z
       .array(
@@ -124,6 +126,7 @@ export const consoleMessageTypes: readonly ClientMessageType[] = [
   'game:turn',
   'game:pause',
   'game:resume',
+  'game:quit',
   'game:end',
   'game:achievement',
   'game:crashed',
@@ -141,6 +144,7 @@ export const controllerMessageTypes: readonly ClientMessageType[] = [
   'game:launch',
   'game:pause',
   'game:resume',
+  'game:quit',
   'controller:input',
   'player:accessibility',
   'net:ping',
