@@ -1,4 +1,4 @@
-import { consoleHandshake } from '@capslock/protocol';
+import { SDK_VERSION, consoleHandshake } from '@capslock/protocol';
 import { z } from 'zod';
 import { ErrorReporter } from './error-reporter.ts';
 import { SdkError } from './errors.ts';
@@ -30,7 +30,7 @@ export type {
 } from './sdk.ts';
 
 export const PROTOCOL_VERSION = 1;
-export const SDK_VERSION = '0.1.0';
+export { SDK_VERSION };
 
 const welcomeSchema = z.object({
   type: z.literal('sdk:welcome'),

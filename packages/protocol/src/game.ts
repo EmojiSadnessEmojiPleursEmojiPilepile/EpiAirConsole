@@ -11,6 +11,8 @@ import { errorCodeSchema, protocolErrorSchema, type ProtocolError } from './erro
 import { clientMessages, serverMessages } from './messages.ts';
 
 export const GAME_PROTOCOL_VERSIONS = [1] as const;
+// Version commune de sdk-screen.js et sdk-controller.js (ADR-0021).
+export const SDK_VERSION = '0.1.0';
 export const SDK_LOG_MAX_LENGTH = 2000;
 
 const empty = z.object({});

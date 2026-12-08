@@ -5,10 +5,12 @@ import {
   layoutSchema,
   localizedTextSchema,
   privateValueSchemas,
+  SDK_VERSION,
   type Component,
   type Layout,
 } from '@capslock/protocol';
 
+export { SDK_VERSION };
 export type { Component, Layout };
 export type ComponentKind = Component['kind'];
 export type ComponentOf<K extends ComponentKind> = Extract<Component, { kind: K }>;
