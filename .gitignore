@@ -5,7 +5,7 @@ node_modules/
 dist/
 dist-ssr/
 *.tsbuildinfo
-build.sh
+*build.sh
 
 # Environnement (garder seulement .env.example)
 .env
