@@ -1,26 +1,33 @@
 <script setup lang="ts">
 import type { ServerMessage } from '@capslock/protocol';
-import { onMounted, onUnmounted, ref } from 'vue';
-import { GameBridge, type GameBridgeHooks } from '../game/game-bridge';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { GameSession, type GamePhase, type GameSessionHooks } from '../game/game-session';
 
 const props = defineProps<{
   gameId: string;
-  send: GameBridgeHooks['send'];
-  state: GameBridgeHooks['state'];
+  send: GameSessionHooks['send'];
+  state: GameSessionHooks['state'];
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
 }>();
 
 const emit = defineEmits<{
-  ready: [];
-  log: [entry: Parameters<GameBridgeHooks['onLog']>[0]];
+  log: [entry: Parameters<GameSessionHooks['onLog']>[0]];
+  stopped: [reason: string];
 }>();
 
 const frame = ref<HTMLIFrameElement | null>(null);
-let bridge: GameBridge | null = null;
+const phase = ref<GamePhase>('loading');
+let session: GameSession | null = null;
 let unsubscribe: (() => void) | null = null;
 
+const status = computed(() => {
+  if (phase.value === 'loading') return 'Chargement du jeu…';
+  if (phase.value === 'paused') return 'Pause';
+  return '';
+});
+
 onMounted(() => {
-  bridge = new GameBridge(
+  session = new GameSession(
     {
       get contentWindow() {
         return frame.value?.contentWindow ?? null;
@@ -30,17 +37,20 @@ onMounted(() => {
     {
       send: props.send,
       state: props.state,
-      onReady: () => emit('ready'),
       onLog: (entry) => emit('log', entry),
+      onPhase: (next) => {
+        phase.value = next;
+      },
+      onStopped: (reason) => emit('stopped', reason),
     },
   );
-  bridge.start();
-  unsubscribe = props.subscribe((message) => void bridge?.fromServer(message));
+  session.start();
+  unsubscribe = props.subscribe((message) => session?.fromServer(message));
 });
 
 onUnmounted(() => {
   unsubscribe?.();
-  bridge?.stop();
+  session?.dispose();
 });
 </script>
 
@@ -53,6 +63,7 @@ onUnmounted(() => {
     sandbox="allow-scripts"
     title="Jeu en cours"
   ></iframe>
+  <p class="game-status" role="status">{{ status }}</p>
 </template>
 
 <style scoped>
@@ -63,5 +74,21 @@ onUnmounted(() => {
   height: 100%;
   border: 0;
   background: #000;
+}
+.game-status {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 75%);
+  color: #fff;
+  font-size: 24px;
+}
+.game-status:empty {
+  padding: 0;
+  background: none;
 }
 </style>

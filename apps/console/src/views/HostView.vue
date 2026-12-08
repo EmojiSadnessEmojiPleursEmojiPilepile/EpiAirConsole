@@ -15,6 +15,12 @@ function logGame(entry: { level: string; message: string }): void {
   console.info(`[jeu] ${entry.level} : ${entry.message}`);
 }
 
+// L'iframe part tout de suite, sans attendre le room:state du serveur.
+function onGameStopped(reason: string): void {
+  console.warn(`[jeu] arrêté : ${reason}`);
+  currentGame.value = null;
+}
+
 // Deux groupes de 4 chiffres : plus facile à lire et à dicter.
 const displayCode = computed(() =>
   code.value ? code.value.replace(/^(\d{4})(\d{4})$/, '$1 $2') : '',
@@ -77,6 +83,7 @@ const joinUrl = computed(() => {
       :state="gameState"
       :subscribe="onServerMessage"
       @log="logGame"
+      @stopped="onGameStopped"
     />
   </main>
 </template>
