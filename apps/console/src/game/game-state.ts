@@ -30,13 +30,15 @@ export function buildGameState(room: {
       room.accessibility[playerId] ?? DEFAULT_ACCESSIBILITY,
     ]),
   );
-  return {
+  const state: GameState = {
     players: [...room.players],
     hostPlayerId: room.hostPlayerId,
     locale: room.locale,
     accessibility: { room: DEFAULT_ACCESSIBILITY, players },
     assetsUrl: ASSETS_URL,
   };
+  // Les joueurs viennent d'objets réactifs de Vue (des Proxy) : postMessage ne sait pas les copier.
+  return JSON.parse(JSON.stringify(state)) as GameState;
 }
 
 export function toAck(raw: unknown): Ack<unknown> {
