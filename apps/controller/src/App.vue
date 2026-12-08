@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SIMULATED_INPUT_MESSAGE } from '@capslock/protocol';
 import { io } from 'socket.io-client';
 import {
   computed,
@@ -47,6 +48,14 @@ const session = createControllerSession({
   preferences: localStorage,
   initialCode: roomFromUrl(window.location.search),
   simulated,
+  // La console mesure la latence exacte d'une manette simulée : même origine, même horloge.
+  onInputSent: simulated
+    ? (input) =>
+        window.parent.postMessage(
+          { type: SIMULATED_INPUT_MESSAGE, ...input },
+          window.location.origin,
+        )
+    : undefined,
   // En mode simulé, la vibration devient seulement un retour visuel.
   onHaptics: (pattern) =>
     playHaptics(pattern, accessibility.value, {
