@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ServerMessage } from '@capslock/protocol';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import type { Traffic } from '../devtools/message-log';
 import { GameSession, type GamePhase, type GameSessionHooks } from '../game/game-session';
 
 const props = defineProps<{
@@ -13,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   log: [entry: Parameters<GameSessionHooks['onLog']>[0]];
   stopped: [reason: string];
+  traffic: [traffic: Traffic];
 }>();
 
 const frame = ref<HTMLIFrameElement | null>(null);
@@ -38,6 +40,7 @@ onMounted(() => {
       send: props.send,
       state: props.state,
       onLog: (entry) => emit('log', entry),
+      onTraffic: (traffic) => emit('traffic', traffic),
       onPhase: (next) => {
         phase.value = next;
       },

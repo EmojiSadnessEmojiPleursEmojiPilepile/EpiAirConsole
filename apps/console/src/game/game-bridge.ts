@@ -12,6 +12,7 @@ import {
   type PublicPlayer,
   type ServerMessage,
 } from '@capslock/protocol';
+import type { Traffic } from '../devtools/message-log';
 
 export type ServerLink = (type: ClientMessageType, payload: unknown) => Promise<Ack<unknown>>;
 
@@ -24,6 +25,8 @@ export type GameBridgeHooks = {
   onLog: (entry: { level: 'info' | 'warn' | 'error'; message: string }) => void;
   // Version refusée, plantage annoncé par le jeu ou inondation du canal.
   onFailure: (reason: string) => void;
+  // Journal du mode développeur : chaque message du port jeu ↔ console.
+  onTraffic?: (traffic: Traffic) => void;
 };
 
 type Frame = { readonly contentWindow: Pick<Window, 'postMessage'> | null };
@@ -48,7 +51,7 @@ export const FLOOD_REASON = 'Le jeu inonde le canal de messages.';
 const ABOUT_MAX_LENGTH = 64;
 
 type ConsoleRequestType = keyof typeof consoleRequestResponses;
-type Pending = { resolve: (ack: Ack<unknown>) => void };
+type Pending = { type: string; resolve: (ack: Ack<unknown>) => void };
 
 export class GameBridge {
   readonly #frame: Frame;
@@ -155,11 +158,13 @@ export class GameBridge {
         });
       }, timeoutMs);
       this.#pending.set(id, {
+        type,
         resolve: (ack) => {
           clearTimeout(timer);
           resolve(ack);
         },
       });
+      this.#trace('out', type, payload);
       port.postMessage({ id, type, payload });
     });
   }
@@ -173,10 +178,10 @@ export class GameBridge {
     if (!hello.success) return;
 
     if (!isSupportedGameProtocol(hello.data.payload.protocol)) {
-      game.postMessage(
-        { type: 'sdk:incompatible', payload: { supported: [...GAME_PROTOCOL_VERSIONS] } },
-        '*',
-      );
+      const payload = { supported: [...GAME_PROTOCOL_VERSIONS] };
+      this.#trace('in', 'sdk:hello', hello.data.payload);
+      this.#trace('out', 'sdk:incompatible', payload);
+      game.postMessage({ type: 'sdk:incompatible', payload }, '*');
       this.#hooks.onFailure(INCOMPATIBLE_REASON);
       return;
     }
@@ -185,15 +190,11 @@ export class GameBridge {
     const channel = new MessageChannel();
     this.#port = channel.port1;
     this.#port.onmessage = (message: MessageEvent) => void this.#onGameMessage(message.data);
+    const welcome = { protocol: hello.data.payload.protocol, state: this.#hooks.state() };
+    this.#trace('in', 'sdk:hello', hello.data.payload);
+    this.#trace('out', 'sdk:welcome', welcome);
     // Le jeu n'a pas d'origine (iframe sans allow-same-origin) : seule la cible '*' l'atteint.
-    game.postMessage(
-      {
-        type: 'sdk:welcome',
-        payload: { protocol: hello.data.payload.protocol, state: this.#hooks.state() },
-      },
-      '*',
-      [channel.port2],
-    );
+    game.postMessage({ type: 'sdk:welcome', payload: welcome }, '*', [channel.port2]);
     this.#hooks.onConnected();
   };
 
@@ -201,11 +202,13 @@ export class GameBridge {
     if (!this.#withinRate()) return;
     const parsed = parseGameMessage(raw);
     if (!parsed.ok) {
+      this.#trace('in', 'invalide', raw);
       this.#refuse(raw, parsed.error.code, parsed.error.message);
       return;
     }
     const message = parsed.message;
     if (message.form === 'response') return this.#settle(message);
+    this.#trace('in', message.type, message.payload);
 
     if (message.type === 'sdk:pong') {
       this.#hooks.onPong();
@@ -228,6 +231,7 @@ export class GameBridge {
     if (!serverType) return;
     const ack = await this.#hooks.send(serverType, message.payload);
     if (message.form === 'request') {
+      this.#trace('out', message.type, ack, true);
       this.#port?.postMessage({ re: message.id, ...ack });
     } else if (!ack.ok) {
       this.#emit('sdk:error', { ...ack.error, about: message.type });
@@ -260,12 +264,14 @@ export class GameBridge {
   }
 
   #settle(response: Extract<PortMessage, { form: 'response' }>): void {
+    const ack: Ack<unknown> = response.ok
+      ? { ok: true, data: response.data }
+      : { ok: false, error: response.error };
     const pending = this.#pending.get(response.re);
+    this.#trace('in', pending?.type ?? `réponse ${response.re}`, ack, true);
     if (!pending) return;
     this.#pending.delete(response.re);
-    pending.resolve(
-      response.ok ? { ok: true, data: response.data } : { ok: false, error: response.error },
-    );
+    pending.resolve(ack);
   }
 
   #refuse(raw: unknown, code: ErrorCode, message: string): void {
@@ -274,11 +280,18 @@ export class GameBridge {
     this.#emit('sdk:error', { code, about, message: message.slice(0, 500) });
     // Une requête refusée reçoit aussi sa réponse : la promesse du jeu n'attend pas 5 s.
     if (Number.isInteger(fields.id) && (fields.id as number) >= 0 && !('re' in fields)) {
+      this.#trace('out', about || 'invalide', { ok: false, error: { code, message } }, true);
       this.#port?.postMessage({ re: fields.id, ok: false, error: { code, message } });
     }
   }
 
   #emit(type: string, payload: unknown): void {
-    this.#port?.postMessage({ type, payload });
+    if (!this.#port) return;
+    this.#trace('out', type, payload);
+    this.#port.postMessage({ type, payload });
+  }
+
+  #trace(direction: Traffic['direction'], type: string, payload: unknown, reply = false): void {
+    this.#hooks.onTraffic?.({ direction, type, payload, reply });
   }
 }

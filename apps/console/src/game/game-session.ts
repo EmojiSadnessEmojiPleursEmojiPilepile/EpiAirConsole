@@ -10,7 +10,7 @@ export const READY_REASON = "Le jeu n'a pas fini de charger à temps.";
 // Le serveur ne connaît que `in-game` : la console y distingue trois phases.
 export type GamePhase = 'loading' | 'playing' | 'paused' | 'stopped';
 
-export type GameSessionHooks = Pick<GameBridgeHooks, 'send' | 'state' | 'onLog'> & {
+export type GameSessionHooks = Pick<GameBridgeHooks, 'send' | 'state' | 'onLog' | 'onTraffic'> & {
   onPhase: (phase: GamePhase) => void;
   onStopped: (reason: string) => void;
 };
@@ -32,6 +32,7 @@ export class GameSession {
       send: hooks.send,
       state: hooks.state,
       onLog: hooks.onLog,
+      onTraffic: hooks.onTraffic,
       onConnected: () => this.#startHeartbeat(),
       onPong: () => {
         this.#lastPong = Date.now();
