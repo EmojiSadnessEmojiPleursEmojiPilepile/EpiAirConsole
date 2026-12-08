@@ -5,9 +5,12 @@ import ButtonControl from '../controls/ButtonControl.vue';
 import CardsControl from '../controls/CardsControl.vue';
 import ChoiceControl from '../controls/ChoiceControl.vue';
 import DpadControl from '../controls/DpadControl.vue';
+import DrawingControl from '../controls/DrawingControl.vue';
+import JoystickControl from '../controls/JoystickControl.vue';
 import LabelControl from '../controls/LabelControl.vue';
 import StatusControl from '../controls/StatusControl.vue';
 import TextControl from '../controls/TextControl.vue';
+import TouchpadControl from '../controls/TouchpadControl.vue';
 import { t } from '../i18n/fr';
 import { placeComponents } from './placement';
 
@@ -19,6 +22,9 @@ const emit = defineEmits<{ input: [component: string, kind: InputKind, data?: un
 const CONTROLS: Partial<Record<Component['kind'], object>> = {
   button: ButtonControl,
   dpad: DpadControl,
+  joystick: JoystickControl,
+  touchpad: TouchpadControl,
+  drawing: DrawingControl,
   choice: ChoiceControl,
   text: TextControl,
   label: LabelControl,
