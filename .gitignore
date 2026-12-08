@@ -3,6 +3,8 @@ node_modules/
 
 # Builds
 dist/
+# Le jeu des tests de bout en bout est déjà construit : il est versionné.
+!e2e/fixtures/games/*/dist/
 dist-ssr/
 *.tsbuildinfo
 

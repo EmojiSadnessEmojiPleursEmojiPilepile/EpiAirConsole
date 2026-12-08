@@ -1,0 +1,25 @@
+{
+  "id": "e2e-demo",
+  "name": { "fr": "Jeu de test", "en": "Test game" },
+  "version": "0.1.0",
+  "protocol": 1,
+  "description": {
+    "fr": "Jeu minimal des tests de bout en bout : un bouton par joueur.",
+    "en": "Minimal end-to-end test game: one button per player."
+  },
+  "players": { "min": 1, "max": 8 },
+  "durationMinutes": { "min": 1, "max": 5 },
+  "category": "test",
+  "entry": "index.html",
+  "controllerComponents": ["button"],
+  "accessibility": {
+    "colorblindModes": false,
+    "textSize": false,
+    "slowMode": false,
+    "soundCaptions": false,
+    "noFlashing": true,
+    "noVibration": true,
+    "playableWithoutSight": false
+  },
+  "credits": "CREDITS.md"
+}
