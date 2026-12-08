@@ -76,6 +76,26 @@ describe("menu d'hôte", () => {
     expect(run).toHaveBeenLastCalledWith('game:resume', {});
   });
 
+  it('quitte la partie après confirmation, et sait annuler', async () => {
+    const { wrapper, run, button } = await setup({ roomState: 'in-game', currentGameId: 'demo' });
+    await button('Quitter la partie')!.trigger('click');
+    expect(wrapper.text()).toContain("La partie s'arrête pour tout le monde.");
+    expect(document.activeElement?.textContent?.trim()).toBe('Confirmer');
+    await button('Annuler')!.trigger('click');
+    expect(run).not.toHaveBeenCalled();
+    await button('Quitter la partie')!.trigger('click');
+    await button('Confirmer')!.trigger('click');
+    expect(run).toHaveBeenCalledWith('game:quit', {});
+  });
+
+  it('revient au lobby depuis les résultats, sans « Retour au lobby » ailleurs', async () => {
+    const { run, button } = await setup({ roomState: 'results', currentGameId: 'demo' });
+    await button('Retour au lobby')!.trigger('click');
+    expect(run).toHaveBeenCalledWith('game:quit', {});
+    await wrapper!.setProps({ roomState: 'lobby' });
+    expect(button('Retour au lobby')).toBeUndefined();
+  });
+
   it('rejoue ou change de jeu après les résultats', async () => {
     const { wrapper, run, button } = await setup({ roomState: 'results', currentGameId: 'demo' });
     await button('Rejouer')!.trigger('click');

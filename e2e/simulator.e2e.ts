@@ -123,3 +123,34 @@ test('la latence de chaque joueur est affichée et mise à jour', async ({ brows
   await expect(row('Lina')).toContainText(value);
   await phone.close();
 });
+
+test('la partie se termine, puis se quitte depuis la console et depuis le menu d’hôte', async () => {
+  const game = page.frameLocator('iframe[title="Jeu en cours"]');
+  const host = simulated(page, 1);
+  const menu = host.getByRole('button', { name: "Menu d'hôte" });
+
+  // Le jeu termine la partie : écran des résultats, puis retour au lobby depuis la console.
+  await game.getByRole('button', { name: 'Terminer la partie' }).click();
+  await expect(page.locator('iframe[title="Jeu en cours"]')).toHaveCount(0);
+  await expect(page.getByText('Partie terminée.')).toBeVisible();
+  await page.getByRole('button', { name: 'Retour au lobby' }).click();
+  await expect(page.getByText('Partie terminée.')).toHaveCount(0);
+
+  // La console arrête une partie en cours, après confirmation.
+  await menu.click();
+  await host.getByRole('button', { name: 'Lancer la partie' }).click();
+  await host.getByRole('button', { name: 'Fermer' }).click();
+  await expect(game.locator('#status')).toContainText('Prêt');
+  await page.getByRole('button', { name: 'Quitter la partie' }).click();
+  await page.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.locator('iframe[title="Jeu en cours"]')).toHaveCount(0);
+
+  // L'hôte arrête la partie depuis son menu, après confirmation.
+  await menu.click();
+  await host.getByRole('button', { name: 'Lancer la partie' }).click();
+  await expect(game.locator('#status')).toContainText('Prêt');
+  await host.getByRole('button', { name: 'Quitter la partie' }).click();
+  await host.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.locator('iframe[title="Jeu en cours"]')).toHaveCount(0);
+  await expect(host.getByRole('button', { name: 'Lancer la partie' })).toBeVisible();
+});

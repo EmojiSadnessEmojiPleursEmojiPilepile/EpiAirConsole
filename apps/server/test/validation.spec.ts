@@ -137,7 +137,13 @@ describe('règle 5 : tour du joueur', () => {
 });
 
 describe('règle 7 : gestion réservée à l’hôte et à la console', () => {
-  const management = ['game:select', 'game:launch', 'game:pause', 'game:resume'] as const;
+  const management = [
+    'game:select',
+    'game:launch',
+    'game:pause',
+    'game:resume',
+    'game:quit',
+  ] as const;
 
   it('refuse les actions de gestion d’un joueur qui n’est pas l’hôte', () => {
     for (const type of management) {

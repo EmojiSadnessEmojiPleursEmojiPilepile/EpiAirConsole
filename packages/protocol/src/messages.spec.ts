@@ -73,6 +73,7 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
   'game:turn': { valid: { playerId: 'p1' }, invalid: { playerId: 1 } },
   'game:pause': { valid: {}, invalid: [] },
   'game:resume': { valid: {}, invalid: 0 },
+  'game:quit': { valid: {}, invalid: null },
   'game:end': {
     valid: { results: [{ playerId: 'p1', score: 120, rank: 1 }] },
     invalid: { results: [{ playerId: 'p1', score: 120, rank: 0 }] },
