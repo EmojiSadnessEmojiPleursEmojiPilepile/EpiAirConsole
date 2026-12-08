@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, ref } from 'vue';
-import type { ChatMessage, ClientMsg, ServerMsg } from '../types.ts';
+import type { ChatMessage, ClientMsg, GameId, ServerMsg } from '../types.ts';
 
 export type Role = 'host' | 'player';
 
@@ -9,6 +9,7 @@ export function useLobby(role: Role) {
   const connected = ref(false);
   const joined = ref(false);
   const error = ref('');
+  const game = ref<GameId | null>(null);
 
   let ws: WebSocket | null = null;
   let retryTimer: number | undefined;
@@ -48,6 +49,14 @@ export function useLobby(role: Role) {
           joined.value = true;
           error.value = '';
           break;
+        case 'state':
+          players.value = msg.players;
+          messages.value = msg.messages;
+          game.value = msg.game;
+          break;
+        case 'game':
+          game.value = msg.game;
+          break;
         case 'error':
           error.value = msg.error;
           if (!joined.value) lastName = '';
@@ -60,6 +69,14 @@ export function useLobby(role: Role) {
       joined.value = false;
       if (!closed) retryTimer = window.setTimeout(connect, 1500);
     };
+  }
+
+  function startGame(id: GameId): void {
+  send({ type: 'start', game: id });
+  }
+
+  function stopGame(): void {
+    send({ type: 'stop' });
   }
 
   function join(name: string): void {
@@ -78,5 +95,5 @@ export function useLobby(role: Role) {
     ws?.close();
   });
 
-  return { players, messages, connected, joined, error, join, sendMessage };
+  return { players, messages, connected, joined, error, game, join, sendMessage, startGame, stopGame };
 }

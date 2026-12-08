@@ -1,27 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import MessageList from '../components/MessageList.vue';
+import { computed, ref } from 'vue';
 import { useLobby } from '../composables/useLobby';
+import { GAMES } from '../types';
 
-const { messages, connected, joined, error, join, sendMessage } = useLobby('player');
+const { players, connected, joined, error, game, join } = useLobby('player');
 
 const name = ref('');
-const text = ref('');
+
+const currentGame = computed(() => GAMES.find((g) => g.id === game.value) ?? null);
 
 function onJoin(): void {
   const n = name.value.trim();
   if (n) join(n);
 }
-
-function onSend(): void {
-  const t = text.value.trim();
-  if (!t) return;
-  sendMessage(t);
-  text.value = '';
-}
 </script>
 
 <template>
+  <!-- ========== Saisie du pseudo ========== -->
   <main v-if="!joined" class="center">
     <h1>Rejoindre le lobby</h1>
     <input
@@ -37,29 +32,46 @@ function onSend(): void {
     <p v-else-if="error" class="error">{{ error }}</p>
   </main>
 
-  <main v-else class="chat">
-    <h2>Connecté en tant que {{ name }} <span v-if="!connected" class="error">(hors ligne)</span></h2>
-    <MessageList :messages="messages" />
-    <p v-if="error" class="error">{{ error }}</p>
-    <div class="send">
-      <input
-        v-model="text"
-        class="input"
-        placeholder="Écris un texte…"
-        maxlength="280"
-        @keyup.enter="onSend"
-      />
-      <button class="button" @click="onSend">Envoyer</button>
+  <!-- ========== Jeu lancé par l'hôte ========== -->
+  <main v-else-if="currentGame" class="center">
+    <p class="muted">L'hôte a lancé</p>
+    <div class="emoji">{{ currentGame.emoji }}</div>
+    <h1>{{ currentGame.name }}</h1>
+    <!-- TODO : l'interface manette / le jeu côté joueur viendra ici -->
+    <p class="muted">Regarde l'écran principal !</p>
+  </main>
+
+  <!-- ========== Salle d'attente ========== -->
+  <main v-else class="center">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>En attente de l'hôte…</h1>
+    <p class="muted">
+      Tu es connecté en tant que <strong>{{ name }}</strong>.
+      <span v-if="!connected" class="error"> (hors ligne)</span>
+    </p>
+    <p class="muted">{{ players.length }} joueur{{ players.length > 1 ? 's' : '' }} dans la salle</p>
+    <div class="chips">
+      <span v-for="(p, i) in players" :key="i" class="chip">{{ p }}</span>
     </div>
   </main>
 </template>
 
 <style scoped>
-.center { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
-.chat { height: 100vh; display: flex; flex-direction: column; padding: 16px; box-sizing: border-box; }
-h1 { font-size: 28px; margin: 0 0 16px; }
-h2 { font-size: 18px; margin: 0 0 8px; }
-.center .input { width: 100%; max-width: 400px; margin-bottom: 12px; }
-.send { display: flex; gap: 8px; padding-top: 8px; }
-.send .input { flex: 1; }
+.center {
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; text-align: center; gap: 12px; padding: 16px; box-sizing: border-box;
+}
+h1 { font-size: 28px; margin: 0 0 8px; }
+.center .input { width: 100%; max-width: 400px; }
+.emoji { font-size: 96px; line-height: 1; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 400px; }
+.chip { background: #23294a; padding: 6px 12px; border-radius: 16px; }
+
+.spinner {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 5px solid #23294a; border-top-color: #3b6cff;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>

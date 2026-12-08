@@ -12,14 +12,21 @@ interface ChatMessage {
   text: string;
 }
 
+// Mêmes ids que GAMES dans console/src/types.ts
+const GAME_IDS = ['game1', 'game2', 'game3'] as const;
+type GameId = (typeof GAME_IDS)[number];
+
 type ClientMsg =
   | { type: 'join'; name: string }
-  | { type: 'message'; text: string };
+  | { type: 'message'; text: string }
+  | { type: 'start'; game: GameId }
+  | { type: 'stop' };
 
 type ServerMsg =
-  | { type: 'state'; players: string[]; messages: ChatMessage[] }
+  | { type: 'state'; players: string[]; messages: ChatMessage[]; game: GameId | null }
   | { type: 'players'; players: string[] }
   | { type: 'message'; message: ChatMessage }
+  | { type: 'game'; game: GameId | null }
   | { type: 'joined' }
   | { type: 'error'; error: string };
 
@@ -30,8 +37,10 @@ const MAX_TEXT = 280;
 const MAX_HISTORY = 200;
 
 const players = new Map<WebSocket, string>(); // socket → pseudo
+const hosts = new Set<WebSocket>(); // sockets connectés avec ?role=host
 const messages: ChatMessage[] = [];
 let nextMessageId = 1;
+let currentGame: GameId | null = null; // jeu lancé par l'hôte (null = salle d'attente)
 
 // ---------- Fichiers statiques (build de la console : apps/console/dist) ----------
 const DIST = resolve(fileURLToPath(new URL('../../console/dist', import.meta.url)));
@@ -85,6 +94,10 @@ function broadcast(msg: ServerMsg): void {
 
 const playerNames = (): string[] => [...players.values()];
 
+function isGameId(value: unknown): value is GameId {
+  return typeof value === 'string' && (GAME_IDS as readonly string[]).includes(value);
+}
+
 function parse(raw: string): ClientMsg | null {
   try {
     const data: unknown = JSON.parse(raw);
@@ -92,18 +105,24 @@ function parse(raw: string): ClientMsg | null {
     const d = data as Record<string, unknown>;
     if (d.type === 'join' && typeof d.name === 'string') return { type: 'join', name: d.name };
     if (d.type === 'message' && typeof d.text === 'string') return { type: 'message', text: d.text };
+    if (d.type === 'start' && isGameId(d.game)) return { type: 'start', game: d.game };
+    if (d.type === 'stop') return { type: 'stop' };
     return null;
   } catch {
     return null;
   }
 }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   alive.add(ws);
   ws.on('pong', () => alive.add(ws));
 
+  // L'écran du lobby se connecte avec ?role=host
+  const role = new URL(req.url ?? '', 'http://x').searchParams.get('role');
+  if (role === 'host') hosts.add(ws);
+
   // Tout nouveau client reçoit l'état courant (hôte comme joueur)
-  send(ws, { type: 'state', players: playerNames(), messages });
+  send(ws, { type: 'state', players: playerNames(), messages, game: currentGame });
 
   ws.on('message', (raw) => {
     const msg = parse(raw.toString());
@@ -115,6 +134,14 @@ wss.on('connection', (ws) => {
       players.set(ws, name);
       send(ws, { type: 'joined' });
       broadcast({ type: 'players', players: playerNames() });
+      return;
+    }
+
+    // Lancer / arrêter un jeu : réservé à l'hôte
+    if (msg.type === 'start' || msg.type === 'stop') {
+      if (!hosts.has(ws)) return send(ws, { type: 'error', error: "Réservé à l'hôte" });
+      currentGame = msg.type === 'start' ? msg.game : null;
+      broadcast({ type: 'game', game: currentGame });
       return;
     }
 
@@ -132,6 +159,12 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     if (players.delete(ws)) broadcast({ type: 'players', players: playerNames() });
+
+    // Plus aucun hôte connecté : on revient à la salle d'attente
+    if (hosts.delete(ws) && hosts.size === 0 && currentGame !== null) {
+      currentGame = null;
+      broadcast({ type: 'game', game: null });
+    }
   });
 });
 
