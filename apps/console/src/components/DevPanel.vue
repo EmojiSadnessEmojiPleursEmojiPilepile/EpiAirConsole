@@ -43,6 +43,7 @@ function remove(slot: number): void {
       <figure v-for="slot in slots" :key="slot" class="controller">
         <iframe
           v-if="code"
+          class="simulated-controller"
           :src="simulatorUrl(code, slot)"
           :title="`Manette simulée ${slot}`"
         ></iframe>

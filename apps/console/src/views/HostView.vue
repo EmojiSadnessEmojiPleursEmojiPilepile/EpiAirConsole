@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { SIMULATED_INPUT_MESSAGE, simulatedInputSchema } from '@capslock/protocol';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import DevPanel from '../components/DevPanel.vue';
 import GameFrame from '../components/GameFrame.vue';
+import LatencyPanel from '../components/LatencyPanel.vue';
 import MessageList from '../components/MessageList.vue';
 import MessageLog from '../components/MessageLog.vue';
 import { useConsoleRoom } from '../composables/useConsoleRoom';
+import { useLatency } from '../devtools/latency';
 import { useMessageLog, type LogLayer, type Traffic } from '../devtools/message-log';
 import { useLobby } from '../composables/useLobby';
 import { controllerJoinUrl } from '../join-url';
@@ -16,6 +19,7 @@ const {
   players,
   hostPlayerId,
   devMode,
+  rtt,
   error,
   currentGame,
   send,
@@ -28,8 +32,41 @@ const {
 const log = useMessageLog();
 const { entries: logEntries, paused: logPaused } = log;
 function record(layer: LogLayer, traffic: Traffic): void {
-  if (devMode.value) log.record(layer, traffic);
+  if (!devMode.value) return;
+  log.record(layer, traffic);
+  // Remise de player:input au jeu : fin de la mesure exacte d'une manette simulée.
+  if (layer === 'game' && traffic.direction === 'out' && traffic.type === 'player:input') {
+    const { playerId, c, k } = traffic.payload as { playerId: string; c: string; k: string };
+    latency.delivered(playerId, c, k);
+  }
 }
+
+// Latence de chaque joueur, en mode développeur.
+const latency = useLatency();
+const { latencies } = latency;
+onServerMessage((message) => {
+  if (message.type !== 'net:latency' || !devMode.value) return;
+  const { playerId, rtt: playerRtt, serverMs } = message.payload;
+  latency.estimated(playerId, playerRtt, serverMs, rtt.value ?? 0);
+});
+watch(players, (current) => {
+  for (const playerId of Object.keys(latencies.value)) {
+    if (!current.some((player) => player.playerId === playerId)) latency.forget(playerId);
+  }
+});
+
+// Appuis des manettes simulées : seulement depuis les iframes du simulateur, de même origine.
+function onWindowMessage(event: MessageEvent): void {
+  if (!devMode.value || event.origin !== window.location.origin) return;
+  if ((event.data as { type?: unknown } | null)?.type !== SIMULATED_INPUT_MESSAGE) return;
+  const frames = document.querySelectorAll<HTMLIFrameElement>('iframe.simulated-controller');
+  if (![...frames].some((frame) => frame.contentWindow === event.source)) return;
+  const press = simulatedInputSchema.safeParse(event.data);
+  if (press.success)
+    latency.pressed(press.data.playerId, press.data.c, press.data.k, press.data.time);
+}
+onMounted(() => window.addEventListener('message', onWindowMessage));
+onUnmounted(() => window.removeEventListener('message', onWindowMessage));
 
 // L'iframe part tout de suite, sans attendre le room:state du serveur.
 function onGameStopped(reason: string): void {
@@ -96,6 +133,7 @@ const joinUrl = computed(() =>
     <!-- Le simulateur reste visible pendant la partie : colonne fixe à droite, au-dessus du jeu. -->
     <aside v-if="devMode" class="dev-aside">
       <DevPanel :code="code" />
+      <LatencyPanel :players="players" :latencies="latencies" />
       <MessageLog
         :entries="logEntries"
         :players="players"
