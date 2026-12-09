@@ -84,9 +84,17 @@ function notFound(res: ServerResponse, text = 'Introuvable.'): void {
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end(text);
 }
 
+export type HealthStatus = {
+  status: 'ok';
+  database: 'up' | 'unavailable';
+};
+
+export const HEALTH_PATH = '/health';
+
 export function createStaticHandler(
   roots: StaticRoots,
   gameIndex: () => GameIndexEntry[] = () => [],
+  health?: () => HealthStatus,
 ) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     let pathname: string;
@@ -94,6 +102,12 @@ export function createStaticHandler(
       pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
     } catch {
       res.writeHead(400).end();
+      return;
+    }
+    if (pathname === HEALTH_PATH && health) {
+      res
+        .writeHead(200, { 'Content-Type': MIME['.json']!, 'X-Content-Type-Options': 'nosniff' })
+        .end(JSON.stringify(health()));
       return;
     }
     // Sans la barre finale, les fichiers relatifs de la manette ne chargent pas.

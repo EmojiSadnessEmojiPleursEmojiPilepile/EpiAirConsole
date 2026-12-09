@@ -1,2 +1,4 @@
 package-lock.json
 *.md
+apps/server/src/generated/
+apps/server/prisma/migrations/

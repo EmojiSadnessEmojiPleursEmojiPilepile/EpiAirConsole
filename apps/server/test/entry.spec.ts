@@ -15,7 +15,7 @@ beforeAll(async () => {
   port = await freePort();
   server = spawn(process.execPath, ['src/index.ts'], {
     cwd: SERVER_DIR,
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), DATABASE_URL: '' },
   });
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(
@@ -53,5 +53,11 @@ describe('point d’entrée du serveur', () => {
     const [joined] = await once(ws, 'message');
     expect(JSON.parse(String(joined))).toEqual({ type: 'joined' });
     ws.close();
+  });
+
+  it('expose /health et fonctionne en mode invité sans base de données', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/health`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'ok', database: 'unavailable' });
   });
 });

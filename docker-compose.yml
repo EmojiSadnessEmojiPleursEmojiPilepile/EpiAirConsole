@@ -1,0 +1,24 @@
+# Base de données PostgreSQL pour le développement local (ADR-0012).
+# Le mode invité fonctionne sans lancer ce service.
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-capslock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-capslock-dev}
+      POSTGRES_DB: ${POSTGRES_DB:-capslock}
+    ports:
+      # Écoute locale uniquement : PostgreSQL n'est pas exposé sur le réseau.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U "${POSTGRES_USER:-capslock}" -d "${POSTGRES_DB:-capslock}"']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

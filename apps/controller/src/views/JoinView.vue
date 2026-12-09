@@ -1,12 +1,29 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { t } from '../i18n/fr';
 
-const props = defineProps<{ code: string; error: string; notice: string; busy: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    code: string;
+    defaultNickname?: string;
+    error: string;
+    notice: string;
+    busy: boolean;
+  }>(),
+  { defaultNickname: '' },
+);
 const emit = defineEmits<{ submit: [code: string, nickname: string] }>();
 
 const code = ref(props.code.replace(/^(\d{4})(\d{4})$/, '$1 $2'));
-const nickname = ref('');
+const nickname = ref(props.defaultNickname);
+
+// Préremplit le pseudo avec celui du compte si le joueur n'a pas encore saisi le sien.
+watch(
+  () => props.defaultNickname,
+  (next, previous) => {
+    if (nickname.value === '' || nickname.value === previous) nickname.value = next;
+  },
+);
 
 function submit(): void {
   emit('submit', code.value, nickname.value);

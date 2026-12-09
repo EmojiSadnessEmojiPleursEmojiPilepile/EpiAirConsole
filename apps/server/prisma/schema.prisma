@@ -1,0 +1,112 @@
+// Schéma des données persistantes des comptes facultatifs (ADR-0012, docs/architecture/DATA_MODEL.md).
+// Les salons et les joueurs invités restent en mémoire du serveur.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  fr
+  en
+}
+
+model Account {
+  id            String   @id @default(uuid()) @db.Uuid
+  username      String   @unique
+  passwordHash  String   @map("password_hash")
+  email         String?  @unique
+  avatar        Json
+  accessibility Json
+  locale        Locale   @default(fr)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  sessions     Session[]
+  results      MatchResult[]
+  achievements AccountAchievement[]
+  favorites    FavoriteGame[]
+
+  @@map("accounts")
+}
+
+model Session {
+  id        String   @id
+  accountId String   @map("account_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Match {
+  id          String   @id @default(uuid()) @db.Uuid
+  gameId      String   @map("game_id")
+  gameVersion String   @map("game_version")
+  startedAt   DateTime @map("started_at") @db.Timestamptz()
+  endedAt     DateTime @map("ended_at") @db.Timestamptz()
+  playerCount Int      @map("player_count")
+
+  results MatchResult[]
+
+  @@index([gameId])
+  @@map("matches")
+}
+
+model MatchResult {
+  matchId   String @map("match_id") @db.Uuid
+  accountId String @map("account_id") @db.Uuid
+  score     Int
+  rank      Int
+
+  match   Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, accountId])
+  @@index([accountId])
+  @@map("match_results")
+}
+
+model Achievement {
+  gameId        String @map("game_id")
+  achievementId String @map("achievement_id")
+  name          Json
+  description   Json
+
+  unlockedBy AccountAchievement[]
+
+  @@id([gameId, achievementId])
+  @@map("achievements")
+}
+
+model AccountAchievement {
+  accountId     String   @map("account_id") @db.Uuid
+  gameId        String   @map("game_id")
+  achievementId String   @map("achievement_id")
+  unlockedAt    DateTime @default(now()) @map("unlocked_at") @db.Timestamptz()
+
+  account     Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [gameId, achievementId], references: [gameId, achievementId], onDelete: Cascade)
+
+  @@id([accountId, gameId, achievementId])
+  @@map("account_achievements")
+}
+
+model FavoriteGame {
+  accountId String @map("account_id") @db.Uuid
+  gameId    String @map("game_id")
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, gameId])
+  @@map("favorite_games")
+}
