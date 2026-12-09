@@ -26,24 +26,64 @@ Une disposition de manette est un objet JSON validé par Zod. Le SDK manette (`s
 ```json
 {
   "id": "main",
-  "orientation": "landscape",
   "components": [
-    { "id": "move", "kind": "dpad", "area": "left", "axes": "horizontal", "label": { "fr": "Déplacement", "en": "Move" } },
-    { "id": "aim", "kind": "touchpad", "area": "right", "label": { "fr": "Viser et tirer", "en": "Aim and shoot" } },
-    { "id": "jump", "kind": "button", "area": "right-bottom", "label": { "fr": "Sauter", "en": "Jump" } }
-  ]
+    { "id": "move", "kind": "dpad", "axes": "horizontal", "label": { "fr": "Déplacement", "en": "Move" } },
+    { "id": "aim", "kind": "touchpad", "label": { "fr": "Viser et tirer", "en": "Aim and shoot" } },
+    { "id": "jump", "kind": "button", "label": { "fr": "Sauter", "en": "Jump" } }
+  ],
+  "portrait": {
+    "columns": 2,
+    "rows": 3,
+    "positions": {
+      "aim": { "x": 0, "y": 0, "w": 2, "h": 2 },
+      "move": { "x": 0, "y": 2 },
+      "jump": { "x": 1, "y": 2 }
+    }
+  },
+  "landscape": {
+    "columns": 3,
+    "rows": 2,
+    "positions": {
+      "move": { "x": 0, "y": 0, "h": 2 },
+      "aim": { "x": 1, "y": 0, "h": 2 },
+      "jump": { "x": 2, "y": 1 }
+    }
+  }
 }
 ```
 
 | Champ | Rôle |
 |---|---|
 | `id` | Identifiant de la disposition |
-| `orientation` | `portrait` ou `landscape` |
 | `components[].id` | Identifiant utilisé dans les entrées (`c`) |
 | `components[].kind` | Type de composant (section 3) |
-| `components[].area` | Zone de la grille de placement (`left`, `right`, `center`, `top`, `bottom`, combinaisons) |
 | `components[].label` | Nom accessible, en français et en anglais (obligatoire) |
 | options propres au composant | Exemple : `choices` pour le choix multiple, `maxLength` pour la saisie |
+| `portrait`, `landscape` | Grille de placement pour chaque orientation. Le jeu en donne au moins une. |
+| `columns`, `rows` | Taille de la grille : 1 à 12 cases |
+| `positions.<id>` | Case du composant : `x` et `y` à partir de 0, `w` et `h` en cases (1 par défaut) |
+
+Le schéma vérifie chaque grille. Le serveur refuse une disposition qui ne respecte pas ces règles :
+- chaque composant a une seule case dans chaque grille ;
+- aucune case ne sort de la grille ;
+- deux composants ne se chevauchent pas ;
+- la grille ne cite aucun composant inconnu.
+
+Orientation :
+- Avec les deux grilles, la manette suit l'orientation du téléphone.
+- Avec une seule grille, le jeu impose cette orientation. La manette la verrouille, ou affiche « Tourne ton téléphone ».
+
+La manette affiche la grille avec CSS Grid. L'ordre de lecture (ligne, puis colonne) donne l'ordre du focus et du lecteur d'écran. Chaque case fait au moins 44 px. Une ligne grandit quand le texte est agrandi.
+
+Le SDK manette donne des modèles prêts, avec les deux grilles :
+
+| Modèle | Disposition |
+|---|---|
+| `templates.column` | Un composant par ligne |
+| `templates.action` | Déplacement à gauche, 1 à 4 boutons à droite, annonce en haut |
+| `templates.vote` | Question, choix, bouton de validation |
+| `templates.cards` | Main de cartes et 0 à 4 boutons d'action |
+| `templates.drawing` | Grande zone de dessin et bouton d'envoi |
 
 ## 3. Composants fournis (sujet 02-D)
 | `kind` | Composant | Événements (`k`) | Données (`d`) | Accessibilité |
