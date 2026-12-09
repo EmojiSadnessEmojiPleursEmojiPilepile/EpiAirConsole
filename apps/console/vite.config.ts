@@ -30,6 +30,7 @@ export default defineConfig(({ mode }) => {
         // Le serveur sert le SDK et les jeux, comme en production.
         '/sdk': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/games': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
+        '/assets/bank': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
       },
     },
   };

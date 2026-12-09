@@ -51,6 +51,7 @@ const httpServer = createServer(
         controller: fromHere('../../../packages/sdk-controller/dist'),
       },
       games: GAMES_DIR,
+      bank: fromHere('../../../packages/assets/bank'),
     },
     () => gameIndex,
   ),
