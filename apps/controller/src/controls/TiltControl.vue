@@ -3,6 +3,7 @@ import type { Component } from '@capslock/protocol';
 import { computed, inject, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { SIMULATED } from '../device/simulated';
 import { localized, t } from '../i18n/fr';
+import { color, srcset } from '../skin';
 import { JOYSTICK_THRESHOLD, createContinuousSender, type Vector } from './continuous-sender';
 import { ARROW_POINTS, KEY_DIRECTIONS, vectorOf, type Direction } from './directions';
 import PressButton from './PressButton.vue';
@@ -123,6 +124,7 @@ onBeforeUnmount(() => {
 <template>
   <div role="group" class="tilt-control" :aria-label="localized(component.label)">
     <div v-if="support === 'permission'" class="permission panel">
+      <img class="illustration" alt="" :srcset="srcset('state/motion')" />
       <p>{{ t.controls.tilt.allowText }}</p>
       <button class="button" type="button" @click="allow">{{ t.controls.tilt.allow }}</button>
     </div>
@@ -158,9 +160,14 @@ onBeforeUnmount(() => {
     </p>
 
     <div class="pad">
-      <div class="level" aria-hidden="true">
-        <div class="bubble" :style="{ '--x': tilt[1], '--y': tilt[0] }"></div>
-      </div>
+      <img class="layer" alt="" :srcset="srcset(`tilt/${axes}-${color(component.accent ?? 0)}`)" />
+      <img
+        class="layer bubble"
+        :class="`travel-${axes}`"
+        alt=""
+        :srcset="srcset(`tilt/bubble-${axes}`)"
+        :style="{ '--x': tilt[1], '--y': tilt[0] }"
+      />
       <PressButton
         v-for="direction in directions"
         :key="direction"
@@ -177,7 +184,7 @@ onBeforeUnmount(() => {
         </svg>
       </PressButton>
     </div>
-    <button v-if="support === 'ready'" class="button secondary" type="button" @click="recenter">
+    <button v-if="support === 'ready'" class="button" type="button" @click="recenter">
       {{ t.controls.tilt.recenter }}
     </button>
   </div>
@@ -185,8 +192,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .tilt-control {
-  --size: clamp(10rem, 42vmin, 14rem);
-  --bubble: calc(var(--size) * 0.22);
+  --size: clamp(10rem, 42vmin, 15rem);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -195,8 +201,14 @@ onBeforeUnmount(() => {
 .permission {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 0.75rem;
   max-width: 20rem;
+  text-align: center;
+}
+.illustration {
+  width: min(10rem, 40vmin);
+  height: min(10rem, 40vmin);
 }
 .sliders {
   display: flex;
@@ -205,8 +217,9 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 20rem;
   margin: 0;
-  border: 2px solid var(--outline);
+  border: 0;
   border-radius: var(--radius);
+  background: var(--surface-glass);
 }
 .slider {
   display: flex;
@@ -214,40 +227,45 @@ onBeforeUnmount(() => {
 }
 .sliders input {
   min-height: var(--touch-target-min);
-  accent-color: var(--focus);
+  accent-color: var(--accent, var(--focus));
 }
 .notice {
   margin: 0;
-  color: var(--text-muted);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-glass);
 }
+/* Niveau et bulle au même cadrage. La vue est penchée : la course verticale vaut 93 %. */
 .pad {
   position: relative;
   width: var(--size);
   height: var(--size);
 }
-.level {
+.layer {
   position: absolute;
-  inset: calc(var(--touch-target-min) * 0.75);
-  border: 3px solid var(--outline);
-  border-radius: 50%;
-  background: var(--surface-panel);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .bubble {
-  position: absolute;
-  top: calc(50% - var(--bubble) / 2);
-  left: calc(50% - var(--bubble) / 2);
-  width: var(--bubble);
-  height: var(--bubble);
-  border-radius: 50%;
-  background: var(--accent, var(--action-main));
-  transform: translate(calc(var(--x) * 150%), calc(var(--y) * 150%));
+  --travel: 0.25;
+  transform: translate(
+    calc(var(--x) * var(--size) * var(--travel)),
+    calc(var(--y) * var(--size) * var(--travel) * 0.93)
+  );
 }
+.travel-horizontal,
+.travel-vertical {
+  --travel: 0.3;
+}
+/* Boutons du bord : verre sombre, flèche claire. */
 .edge {
   position: absolute;
   display: grid;
   place-items: center;
-  padding: 0;
-  background: var(--surface-panel);
+  background: var(--surface-glass);
+  border-radius: 50%;
 }
 .edge-up {
   top: 0;
@@ -269,8 +287,5 @@ svg {
   width: 1.25rem;
   height: 1.25rem;
   fill: var(--text-main);
-}
-.secondary {
-  background: var(--color-poison-violet);
 }
 </style>

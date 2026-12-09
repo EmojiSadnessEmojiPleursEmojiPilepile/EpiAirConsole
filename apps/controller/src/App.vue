@@ -18,6 +18,7 @@ import AccountButton from './account/AccountButton.vue';
 import AccountMenu from './account/AccountMenu.vue';
 import { fetchMe, type PublicAccount } from './account/auth-client';
 import ConnectionStatus from './components/ConnectionStatus.vue';
+import StateIllustration from './components/StateIllustration.vue';
 import HostButton from './host/HostButton.vue';
 import HostMenu from './host/HostMenu.vue';
 import { createBeeper, playHaptics } from './device/haptics';
@@ -254,21 +255,26 @@ onUnmounted(() => {
     <!-- v-show : un menu ne fait pas perdre la saisie en cours ni l'état de la manette. -->
     <div v-show="openMenu === null" class="app-content">
       <main v-if="phase === 'resuming'" class="page">
-        <p role="status">{{ t.resuming }}</p>
+        <StateIllustration state="reconnecting" />
+        <p role="status" class="panel">{{ t.resuming }}</p>
       </main>
 
       <main v-else-if="phase === 'replaced'" class="page">
-        <h1>{{ t.replaced.title }}</h1>
-        <p>{{ t.replaced.text }}</p>
+        <StateIllustration state="replaced" />
+        <div class="panel">
+          <h1>{{ t.replaced.title }}</h1>
+          <p>{{ t.replaced.text }}</p>
+        </div>
         <button class="button" type="button" @click="retry">
           {{ t.replaced.retry }}
         </button>
       </main>
 
       <template v-else-if="phase === 'joined' && layout && roomState === 'in-game'">
-        <p v-if="showRotate && forced" class="rotate-notice" role="status">
-          {{ t.layout.rotate[forced] }}
-        </p>
+        <div v-if="showRotate && forced" class="rotate-notice panel">
+          <StateIllustration state="orientation" />
+          <p role="status">{{ t.layout.rotate[forced] }}</p>
+        </div>
         <ControllerLayout
           :layout="layout"
           :private-values="privateValues"
@@ -318,6 +324,7 @@ onUnmounted(() => {
 .sim-badge {
   margin: 0 auto 0 0;
   padding: 0.25rem 0.75rem;
+  background: var(--surface-glass);
   border: 2px solid var(--outline);
   border-radius: var(--radius);
   font-weight: 700;
@@ -327,11 +334,15 @@ onUnmounted(() => {
   box-shadow: inset 0 0 0 6px var(--color-flame);
 }
 .rotate-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin: 0.5rem 1rem 0;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--color-flame);
-  border-radius: var(--radius);
   font-weight: 700;
+}
+.rotate-notice .state-illustration {
+  width: 4rem;
+  height: 4rem;
 }
 .app-content {
   flex: 1;

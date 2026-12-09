@@ -64,7 +64,7 @@ const ownColor = computed(
 );
 
 function cellStyle(component: Component, rect: Parameters<typeof gridArea>[0]) {
-  return { gridArea: gridArea(rect), '--accent': playerColor(component.accent ?? ownColor.value) };
+  return { gridArea: gridArea(rect), '--accent': playerColor(component.accent!) };
 }
 
 // Le serveur refuse aussi ces entrées : la manette ne les envoie pas.
@@ -72,7 +72,15 @@ function onInput(component: Component, kind: InputKind, data?: unknown): void {
   if (component.state !== 'disabled') emit('input', component.id, kind, data);
 }
 
-const placement = computed(() => placeComponents(props.layout, props.screen));
+// Chaque composant reçoit sa couleur d'accent : celle du jeu, sinon celle du joueur.
+const placement = computed(() => {
+  const placed = placeComponents(props.layout, props.screen);
+  const items = placed.items.map(({ component, rect }) => ({
+    component: { ...component, accent: component.accent ?? ownColor.value },
+    rect,
+  }));
+  return { ...placed, items };
+});
 const gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${placement.value.grid.columns}, minmax(0, 1fr))`,
   gridTemplateRows: `repeat(${placement.value.grid.rows}, minmax(min-content, 1fr))`,
@@ -144,9 +152,10 @@ const gridStyle = computed(() => ({
   outline: 3px dashed var(--outline);
   outline-offset: 2px;
 }
-/* Mis en avant : double contour épais dans la couleur d'accent. */
+/* Mis en avant : double contour épais et halo dans la couleur d'accent. */
 .state-highlighted {
-  outline: 6px double var(--accent);
+  outline: 6px double var(--color-bone);
   outline-offset: 4px;
+  filter: drop-shadow(0 0 12px var(--accent));
 }
 </style>

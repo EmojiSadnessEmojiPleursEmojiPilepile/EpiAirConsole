@@ -58,6 +58,7 @@ const handleStatic = createStaticHandler(
       controller: fromHere('../../../packages/sdk-controller/dist'),
     },
     games: GAMES_DIR,
+    bank: fromHere('../../../packages/assets/bank'),
   },
   () => gameIndex,
   () => ({ status: 'ok', database: database ? 'up' : 'unavailable' }),

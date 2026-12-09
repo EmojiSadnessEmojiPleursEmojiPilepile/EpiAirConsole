@@ -76,3 +76,16 @@ describe('joystick', () => {
     expect(wrapper.emitted('input')).toEqual([['move', [-1, 0]], ['release']]);
   });
 });
+
+describe('rendu du joystick', () => {
+  it('empile le socle et le manche de la couleur d’accent', () => {
+    const wrapper = mount(JoystickControl, {
+      props: {
+        component: { id: 'aim', kind: 'joystick', accent: 6, label: { fr: 'Viser', en: 'Aim' } },
+      },
+    });
+    const [base, stick] = wrapper.findAll('img');
+    expect(base!.attributes('srcset')).toContain('joystick/base');
+    expect(stick!.attributes('srcset')).toContain('joystick/stick-pink');
+  });
+});

@@ -8,16 +8,20 @@ const emit = defineEmits<{ input: [kind: 'down' | 'up'] }>();
 </script>
 
 <template>
-  <PressButton class="button-control" @press="emit('input', 'down')" @release="emit('input', 'up')">
+  <PressButton
+    class="button-control"
+    :accent="component.accent ?? 0"
+    @press="emit('input', 'down')"
+    @release="emit('input', 'up')"
+  >
     {{ localized(component.label) }}
   </PressButton>
 </template>
 
 <style scoped>
 .button-control {
+  --ks: clamp(4.5rem, 16vmin, 6.5rem);
   width: 100%;
-  min-width: 6rem;
-  min-height: 5rem;
   font-size: 1.25rem;
 }
 </style>

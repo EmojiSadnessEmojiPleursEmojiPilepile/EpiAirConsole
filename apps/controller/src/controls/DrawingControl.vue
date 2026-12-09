@@ -6,6 +6,7 @@ import {
 } from '@capslock/protocol';
 import { onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { frameStyle, keyStyle } from '../skin';
 import type { Vector } from './continuous-sender';
 
 defineProps<{ component: Extract<Component, { kind: 'drawing' }> }>();
@@ -136,7 +137,8 @@ onBeforeUnmount(() => {
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
     <canvas
       ref="canvas"
-      class="area"
+      class="area frame-skin"
+      :style="frameStyle('drawing', component.accent ?? 0)"
       :aria-label="t.controls.drawingArea"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
@@ -155,10 +157,12 @@ onBeforeUnmount(() => {
         />
       </label>
       <div class="actions">
-        <button class="button secondary" type="button" @click="clear">
+        <button class="button" type="button" @click="clear">
           {{ t.controls.drawingClear }}
         </button>
-        <button class="button" type="submit">{{ t.controls.drawingSubmit }}</button>
+        <button class="button" type="submit" :style="keyStyle(component.accent ?? 0)">
+          {{ t.controls.drawingSubmit }}
+        </button>
       </div>
     </form>
   </div>
@@ -175,10 +179,8 @@ onBeforeUnmount(() => {
   width: min(100%, 50dvh * 4 / 3);
   align-self: center;
   aspect-ratio: 4 / 3;
-  border: 3px solid var(--outline);
-  border-radius: var(--radius);
-  background: var(--surface-panel);
-  color: var(--text-main);
+  /* Centre blanc du rendu : le trait est sombre. */
+  color: var(--color-abyss);
   touch-action: none;
 }
 .drawing-form {
@@ -187,6 +189,9 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
 }
 label {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-glass);
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
@@ -195,9 +200,9 @@ label {
 input {
   min-height: var(--touch-target-min);
   padding: 0.5rem 0.75rem;
-  border: 2px solid var(--text-muted);
+  border: 3px solid var(--accent, var(--text-muted));
   border-radius: var(--radius);
-  background: var(--surface-panel);
+  background: var(--surface-glass);
   color: var(--text-main);
   font: inherit;
   font-weight: 400;
@@ -208,8 +213,5 @@ input {
 }
 .actions .button {
   flex: 1;
-}
-.secondary {
-  background: var(--color-poison-violet);
 }
 </style>

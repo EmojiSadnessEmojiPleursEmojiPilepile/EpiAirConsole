@@ -1,13 +1,13 @@
-// Couleur du centre de l'avatar pour chaque index `color` du joueur (0 à 7).
+// Couleur de chaque index `color` du joueur (0 à 7).
 export const PLAYER_COLOR_VARIABLES = [
-  '--color-blood-red',
-  '--color-flame',
-  '--color-dull-magenta',
-  '--color-poison-violet',
-  '--color-ember-red',
-  '--color-mist',
-  '--color-toxic-green',
-  '--color-dried-blood',
+  '--player-red',
+  '--player-amber',
+  '--player-yellow',
+  '--player-green',
+  '--player-blue',
+  '--player-violet',
+  '--player-pink',
+  '--player-silver',
 ] as const;
 
 export function playerColor(index: number): string {

@@ -2,6 +2,7 @@
 import type { Component } from '@capslock/protocol';
 import { onBeforeUnmount, useId } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { frameStyle } from '../skin';
 import { createContinuousSender, type Vector } from './continuous-sender';
 import type { Direction } from './directions';
 
@@ -79,7 +80,8 @@ onBeforeUnmount(() => sender.reset());
     <!-- Zone pour le doigt ; les boutons des gestes en dessous en sont l'alternative. -->
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
     <div
-      class="area"
+      class="area frame-skin"
+      :style="frameStyle('touchpad', component.accent ?? 0)"
       data-testid="touchpad-area"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
@@ -91,13 +93,13 @@ onBeforeUnmount(() => sender.reset());
       <button
         v-for="swipe in SWIPES"
         :key="swipe"
-        class="gesture"
+        class="gesture button"
         type="button"
         @click="emit('input', 'swipe', swipe)"
       >
         {{ t.controls.swipe[swipe] }}
       </button>
-      <button class="gesture" type="button" @click="tap">{{ t.controls.tap }}</button>
+      <button class="gesture button" type="button" @click="tap">{{ t.controls.tap }}</button>
     </div>
   </div>
 </template>
@@ -112,9 +114,6 @@ onBeforeUnmount(() => sender.reset());
 }
 .area {
   aspect-ratio: 4 / 3;
-  border: 3px solid var(--outline);
-  border-radius: var(--radius);
-  background: var(--surface-panel);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -125,15 +124,8 @@ onBeforeUnmount(() => sender.reset());
   gap: 0.375rem;
 }
 .gesture {
+  --ks: var(--touch-target-min);
   flex: 1 1 auto;
-  min-width: var(--touch-target-min);
-  min-height: var(--touch-target-min);
-  padding: 0.25rem 0.5rem;
-  border: 2px solid var(--outline);
-  border-radius: var(--radius);
-  background: var(--color-poison-violet);
-  color: var(--text-main);
-  font: inherit;
   font-size: 0.875rem;
 }
 </style>

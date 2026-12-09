@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { keyStyle } from '../skin';
 
+// accent : la touche prend le rendu de cette couleur ; sans accent, le parent donne l'apparence.
+const props = defineProps<{ accent?: number }>();
+const skin = computed(() => (props.accent === undefined ? undefined : keyStyle(props.accent)));
 const emit = defineEmits<{ press: []; release: [] }>();
 const held = ref(false);
 let pressedByPointer = false;
@@ -61,7 +65,8 @@ function onClick(): void {
   <button
     type="button"
     class="press-button"
-    :class="{ held }"
+    :class="{ held, 'key-skin': skin }"
+    :style="skin"
     @pointerdown="onPointerDown"
     @pointerup="release"
     @pointercancel="cancel"
@@ -72,7 +77,8 @@ function onClick(): void {
     @click="onClick"
     @contextmenu.prevent
   >
-    <slot />
+    <span v-if="skin" class="key-label"><slot /></span>
+    <slot v-else />
   </button>
 </template>
 
@@ -80,10 +86,6 @@ function onClick(): void {
 .press-button {
   min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
-  border: 3px solid var(--accent, var(--outline));
-  border-radius: var(--radius);
-  background: var(--action-main);
-  color: var(--text-main);
   font: inherit;
   font-weight: 700;
   touch-action: none;
@@ -91,8 +93,12 @@ function onClick(): void {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.press-button.held {
-  background: var(--color-dried-blood);
-  border-color: var(--focus);
+/* Sans rendu de touche : bouton transparent posé sur le rendu du parent (croix, joystick). */
+.press-button:not(.key-skin) {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-main);
 }
 </style>

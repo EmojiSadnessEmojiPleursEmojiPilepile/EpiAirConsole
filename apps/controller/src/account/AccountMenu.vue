@@ -146,7 +146,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
         </p>
       </div>
 
-      <button class="button secondary" type="button" :disabled="busy" @click="onLogout">
+      <button class="button" type="button" :disabled="busy" @click="onLogout">
         {{ t.account.logout }}
       </button>
 
@@ -162,17 +162,12 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
           >
             {{ t.account.confirm }}
           </button>
-          <button
-            class="button secondary"
-            type="button"
-            :disabled="busy"
-            @click="confirmingDelete = false"
-          >
+          <button class="button" type="button" :disabled="busy" @click="confirmingDelete = false">
             {{ t.account.cancel }}
           </button>
         </div>
       </div>
-      <button v-else class="button secondary" type="button" :disabled="busy" @click="askDelete">
+      <button v-else class="button" type="button" :disabled="busy" @click="askDelete">
         {{ t.account.delete }}
       </button>
     </template>
@@ -262,7 +257,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
       </form>
     </template>
 
-    <button class="button secondary" type="button" @click="emit('close')">
+    <button class="button" type="button" @click="emit('close')">
       {{ t.account.close }}
     </button>
   </section>
@@ -329,8 +324,5 @@ label {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-.secondary {
-  background: var(--surface-panel);
 }
 </style>

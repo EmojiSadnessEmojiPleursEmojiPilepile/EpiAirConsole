@@ -9,7 +9,10 @@
   --focus: var(--color-flame);
   --alert: var(--color-ember-red);
   --touch-target-min: 44px;
-  --radius: 0.25rem;
+  --radius: 0.75rem;
+  /* Voile nuit pourpre posé sur le collage du fond : le texte garde son contraste. */
+  --veil: rgb(28 10 38 / 80%);
+  --surface-glass: rgb(11 6 8 / 85%);
 
   color-scheme: dark;
   font-family:
@@ -49,8 +52,19 @@ html[data-no-flashing] *::after {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--surface-page);
+  background:
+    linear-gradient(var(--veil), var(--veil)),
+    var(--background-portrait) center / cover no-repeat fixed,
+    var(--surface-page);
   color: var(--text-main);
+}
+@media (orientation: landscape) {
+  body {
+    background:
+      linear-gradient(var(--veil), var(--veil)),
+      var(--background-landscape) center / cover no-repeat fixed,
+      var(--surface-page);
+  }
 }
 
 h1,
@@ -74,8 +88,7 @@ p {
 }
 
 .panel {
-  background: var(--surface-panel);
-  border: 1px solid var(--outline);
+  background: var(--surface-glass);
   border-radius: var(--radius);
   padding: 1rem;
 }
@@ -89,22 +102,70 @@ p {
   font-weight: 600;
 }
 
+/* Touche rendue : découpage en 9 zones (--key-slice) de l'image de sa couleur (skin.ts).
+   Un bouton de l'interface est une touche argent ; un composant prend sa couleur d'accent. */
+.key-skin,
 .button {
-  min-width: var(--touch-target-min);
-  min-height: var(--touch-target-min);
-  padding: 0.75rem 1.25rem;
-  border: 2px solid var(--outline);
-  border-radius: var(--radius);
-  background: var(--action-main);
-  color: var(--text-main);
+  --ks: max(var(--touch-target-min), 3.5rem);
+  min-width: var(--ks);
+  min-height: var(--ks);
+  padding: 0;
+  border-style: solid;
+  border-width: calc(var(--ks) * 0.354) calc(var(--ks) * 0.326) calc(var(--ks) * 0.448);
+  border-image-source: var(--key-rest);
+  border-image-slice: var(--key-slice);
+  background: none;
+  color: var(--key-text);
   font: inherit;
   font-weight: 700;
+  line-height: 1.1;
   cursor: pointer;
+}
+/* Le texte suit la touche : il monte au repos et descend quand elle est enfoncée. */
+.key-skin > .key-label {
+  position: relative;
+  top: calc(var(--ks) * -0.07);
+}
+.key-skin.held,
+.key-skin:active,
+.button:active:not(:disabled) {
+  border-image-source: var(--key-pressed);
+}
+.key-skin.held > .key-label,
+.key-skin:active > .key-label {
+  top: calc(var(--ks) * 0.04);
+}
+
+/* Cadre rendu de la zone tactile et de la zone de dessin (--frame, skin.ts). */
+.frame-skin {
+  --ks: 3.5rem;
+  border-style: solid;
+  border-width: calc(var(--ks) * 0.354) calc(var(--ks) * 0.326) calc(var(--ks) * 0.448);
+  border-image-source: var(--frame);
+  border-image-slice: var(--key-slice);
+  background: none;
 }
 
 .button:disabled {
+  filter: grayscale(1);
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Bouton d'icône rendue (couronne, options) : l'image remplit la cible tactile. */
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.icon-button img {
+  width: 100%;
+  height: 100%;
 }
 
 .visually-hidden {

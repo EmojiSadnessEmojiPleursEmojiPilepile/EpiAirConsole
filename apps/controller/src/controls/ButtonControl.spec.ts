@@ -81,3 +81,16 @@ describe('bouton après un geste annulé', () => {
     expect(wrapper.emitted('input')).toEqual([['down'], ['up'], ['down'], ['up']]);
   });
 });
+
+describe('rendu du bouton', () => {
+  it('est une touche de la couleur d’accent, enfoncée pendant l’appui', async () => {
+    const wrapper = mount(ButtonControl, { props: { component: { ...component, accent: 3 } } });
+    const button = wrapper.get('button');
+    expect(button.classes()).toContain('key-skin');
+    expect(button.attributes('style')).toContain('key/rest-green');
+    await button.trigger('pointerdown');
+    expect(button.classes()).toContain('held');
+    await button.trigger('pointerup');
+    expect(button.classes()).not.toContain('held');
+  });
+});

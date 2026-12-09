@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
         '/api': { target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080', xfwd: true },
         '/health': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/games': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
+        // Images de la banque d'assets (serveur).
+        '/assets/bank': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/socket.io': {
           target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
           ws: true,

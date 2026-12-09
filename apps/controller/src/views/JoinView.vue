@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import StateIllustration from '../components/StateIllustration.vue';
 import { t } from '../i18n/fr';
 
 const props = withDefaults(
@@ -33,7 +34,10 @@ function submit(): void {
 <template>
   <main class="page">
     <h1>{{ t.join.title }}</h1>
-    <p v-if="notice" role="status" class="panel">{{ notice }}</p>
+    <template v-if="notice">
+      <StateIllustration state="closed" />
+      <p role="status" class="panel">{{ notice }}</p>
+    </template>
 
     <form class="join-form" novalidate @submit.prevent="submit">
       <div class="field">

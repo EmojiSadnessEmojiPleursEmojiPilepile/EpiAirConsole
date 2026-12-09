@@ -1,18 +1,25 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { GAME_INDEX_PATH, isSupportedGameProtocol, type GameIndexEntry } from '@capslock/protocol';
+import {
+  ASSET_BANK_PATH,
+  GAME_INDEX_PATH,
+  isSupportedGameProtocol,
+  type GameIndexEntry,
+} from '@capslock/protocol';
 
 export type StaticRoots = {
   console: string;
   controller: string;
   sdk: { screen: string; controller: string };
   games: string;
+  // Banque d'assets partagée (packages/assets/bank), servie à /assets/bank/.
+  bank: string;
 };
 
 // Applications monopages : une route inconnue renvoie leur page d'accueil.
 type AppKind = 'console' | 'controller';
-type Target = { file: string; kind: 'sdk' | 'game' | AppKind };
+type Target = { file: string; kind: 'sdk' | 'game' | 'asset' | AppKind };
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -57,6 +64,11 @@ export function resolveStaticFile(pathname: string, roots: StaticRoots): Target 
     return file ? { file, kind: 'game' } : null;
   }
   if (pathname.startsWith('/games/')) return null;
+
+  if (pathname.startsWith(ASSET_BANK_PATH)) {
+    const file = inside(resolve(roots.bank), pathname.slice(ASSET_BANK_PATH.length));
+    return file ? { file, kind: 'asset' } : null;
+  }
 
   if (pathname.startsWith(CONTROLLER_PATH)) {
     const file = inside(resolve(roots.controller), pathname.slice(CONTROLLER_PATH.length));
@@ -139,7 +151,7 @@ export function createStaticHandler(
       'X-Content-Type-Options': 'nosniff',
     };
     // Le jeu tourne dans une iframe sans allow-same-origin : son origine est « null ».
-    // Ses modules et ceux du SDK sont donc chargés en CORS.
+    // Ses modules, ceux du SDK et les images de la banque sont donc chargés en CORS.
     if (!isApp(target.kind)) headers['Access-Control-Allow-Origin'] = '*';
     res.writeHead(200, headers).end(body);
   };

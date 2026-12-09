@@ -18,11 +18,11 @@ describe('couleurs des joueurs', () => {
   });
 
   it('renvoie la variable CSS de la couleur du joueur', () => {
-    expect(playerColor(0)).toBe('var(--color-blood-red)');
-    expect(playerColor(6)).toBe('var(--color-toxic-green)');
+    expect(playerColor(0)).toBe('var(--player-red)');
+    expect(playerColor(6)).toBe('var(--player-pink)');
   });
 
   it('prend la première couleur pour un index inconnu', () => {
-    expect(playerColor(42)).toBe('var(--color-blood-red)');
+    expect(playerColor(42)).toBe('var(--player-red)');
   });
 });

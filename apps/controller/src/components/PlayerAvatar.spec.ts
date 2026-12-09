@@ -4,19 +4,19 @@ import { describe, expect, it } from 'vitest';
 import PlayerAvatar from './PlayerAvatar.vue';
 
 describe('avatar', () => {
-  it('dessine la forme au contour Os et au centre de la couleur du joueur', () => {
-    const group = mount(PlayerAvatar, { props: { color: 3, shape: 0 } }).get('g');
-    expect(group.attributes('fill')).toBe('var(--color-poison-violet)');
-    expect(group.attributes('stroke')).toBe('var(--color-bone)');
-    expect(group.find('rect').exists()).toBe(true);
+  it('montre le rendu de la forme et de la couleur du joueur', () => {
+    const image = mount(PlayerAvatar, { props: { color: 4, shape: 6 } }).get('img');
+    expect(image.attributes('alt')).toBe('');
+    expect(image.attributes('srcset')).toContain('/assets/bank/avatar/star-blue@1x.webp 1x');
+    expect(image.attributes('srcset')).toContain('/assets/bank/avatar/star-blue@3x.webp 3x');
   });
 
-  it('dessine une forme différente pour chaque index', () => {
-    const drawings = Array.from({ length: PLAYER_SHAPE_COUNT }, (_, shape) =>
+  it('a un rendu différent pour chaque forme', () => {
+    const images = Array.from({ length: PLAYER_SHAPE_COUNT }, (_, shape) =>
       mount(PlayerAvatar, { props: { color: 0, shape } })
-        .get('g')
-        .html(),
+        .get('img')
+        .attributes('srcset'),
     );
-    expect(new Set(drawings).size).toBe(PLAYER_SHAPE_COUNT);
+    expect(new Set(images).size).toBe(PLAYER_SHAPE_COUNT);
   });
 });

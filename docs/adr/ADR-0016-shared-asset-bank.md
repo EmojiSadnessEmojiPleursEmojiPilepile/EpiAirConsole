@@ -37,7 +37,7 @@ Les assets sont dans `packages/assets/`. La console les sert à une adresse fixe
 La banque d'assets est **partagée et servie par la console** (option C).
 
 1. Les assets de la banque sont dans `packages/assets/`, avec un fichier `assets.json` qui décrit chaque asset.
-2. La console et la manette importent la banque au build.
+2. La console et la manette chargent la banque à l'exécution, à la même adresse que les jeux.
 3. La console sert la banque à l'adresse `/assets/bank/<fichier>`, avec l'en-tête `Access-Control-Allow-Origin: *`.
 4. Les jeux, ceux du monorepo comme les jeux extérieurs, obtiennent l'adresse d'un asset par le SDK : `sdk.assets.url('<id>')`.
 5. Un jeu met ses assets supplémentaires dans son propre dossier et les crédite dans son fichier de crédits (champ `credits` du manifeste).
@@ -63,6 +63,7 @@ Licences acceptées : CC0, domaine public, CC BY, CC BY-SA. Les licences NC et N
 - Les assets décoratifs ont un texte alternatif vide (`alt=""`). L'option « textures réduites » allège le collage.
 - La console affiche une page de crédits construite à partir de `assets.json`.
 - `packages/assets/` est un nouveau dossier de [ADR-0006](ADR-0006-monorepo-npm-workspaces.md).
+- Amendement du 2026-12-09 : la console et la manette n'importent plus la banque au build (point 2). Le serveur sert la banque avec la console. En développement, les serveurs Vite relaient `/assets/bank` vers le serveur. Les trois applications utilisent ainsi le même accès que les jeux.
 
 ## Documents liés
 - [Manettes et SDK](../architecture/CONTROLLERS_AND_SDK.md)

@@ -7,6 +7,7 @@ import type {
 } from '@capslock/protocol';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { keyStyle } from '../skin';
 import type { HostCommand } from '../session/controller-session';
 import DevModeSwitch from './DevModeSwitch.vue';
 import { fetchGameIndex } from './game-index';
@@ -81,6 +82,9 @@ onMounted(async () => {
   games.value = await props.loadGames();
 });
 onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
+
+// Actions qui retirent un joueur ou arrêtent la partie : touche rouge, et leur texte le dit.
+const dangerKey = keyStyle(0);
 </script>
 
 <template>
@@ -114,7 +118,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
       </button>
       <button
         v-if="roomState === 'results'"
-        class="button secondary"
+        class="button"
         type="button"
         @click="send('game:quit', {})"
       >
@@ -132,14 +136,20 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
       </button>
       <div v-if="confirmingQuit" class="actions">
         <p class="full">{{ t.host.confirmQuit }}</p>
-        <button ref="confirmQuitButton" class="button danger" type="button" @click="confirmQuit">
+        <button
+          ref="confirmQuitButton"
+          class="button"
+          :style="dangerKey"
+          type="button"
+          @click="confirmQuit"
+        >
           {{ t.host.confirm }}
         </button>
-        <button class="button secondary" type="button" @click="confirmingQuit = false">
+        <button class="button" type="button" @click="confirmingQuit = false">
           {{ t.host.cancel }}
         </button>
       </div>
-      <button v-else class="button danger" type="button" @click="askQuit">
+      <button v-else class="button" :style="dangerKey" type="button" @click="askQuit">
         {{ t.host.quit }}
       </button>
     </section>
@@ -158,23 +168,34 @@ onUnmounted(() => document.removeEventListener('keydown', onKeyDown));
                   : t.host.confirmMakeHost(player.nickname)
               }}
             </p>
-            <button ref="confirmButton" class="button danger" type="button" @click="confirm">
+            <button
+              ref="confirmButton"
+              class="button"
+              :style="dangerKey"
+              type="button"
+              @click="confirm"
+            >
               {{ t.host.confirm }}
             </button>
-            <button class="button secondary" type="button" @click="confirming = null">
+            <button class="button" type="button" @click="confirming = null">
               {{ t.host.cancel }}
             </button>
           </div>
           <div v-else class="actions">
             <button
               v-if="player.status === 'connected'"
-              class="button secondary"
+              class="button"
               type="button"
               @click="ask('room:transfer-host', player)"
             >
               {{ t.host.makeHost(player.nickname) }}
             </button>
-            <button class="button danger" type="button" @click="ask('room:kick', player)">
+            <button
+              class="button"
+              :style="dangerKey"
+              type="button"
+              @click="ask('room:kick', player)"
+            >
               {{ t.host.kick(player.nickname) }}
             </button>
           </div>
@@ -260,11 +281,5 @@ input {
 .full {
   flex-basis: 100%;
   margin: 0;
-}
-.secondary {
-  background: var(--color-poison-violet);
-}
-.danger {
-  background: var(--color-dried-blood);
 }
 </style>
