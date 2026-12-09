@@ -19,14 +19,16 @@ const player = {
   nickname: 'Zoé',
   avatar: AVATAR,
   color: 2,
+
+  shape: 2,
   status: 'connected',
   simulated: false,
 };
 
 const layout = {
   id: 'main',
-  orientation: 'portrait',
-  components: [{ id: 'jump', kind: 'button', area: 'center', label: { fr: 'Sauter', en: 'Jump' } }],
+  portrait: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
 };
 
 function roomState(state: 'lobby' | 'in-game' | 'results') {
@@ -478,6 +480,14 @@ describe('entrées et messages privés', () => {
     socket.receive('controller:private', { component: 'info', value: 'À toi' });
     socket.receive('controller:layout', { layout });
     expect(session.privateValues.value).toEqual({});
+  });
+
+  it('change l’état d’un composant sans nouvelle disposition', async () => {
+    const session = await playing();
+    socket.receive('controller:component-state', { component: 'jump', state: 'disabled' });
+    expect(session.layout.value?.components[0]).toMatchObject({ id: 'jump', state: 'disabled' });
+    socket.receive('controller:component-state', { component: 'ghost', state: 'disabled' });
+    expect(session.layout.value?.components).toHaveLength(1);
   });
 });
 

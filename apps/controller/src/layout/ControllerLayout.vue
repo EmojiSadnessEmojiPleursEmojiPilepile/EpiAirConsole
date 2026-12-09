@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import type { ClientPayload, Component, Layout } from '@capslock/protocol';
-import { computed } from 'vue';
+import type {
+  ClientPayload,
+  Component,
+  Layout,
+  Orientation,
+  PublicPlayer,
+} from '@capslock/protocol';
+import { playerColor } from '@capslock/ui';
+import { computed, provide } from 'vue';
+import AvatarControl from '../controls/AvatarControl.vue';
 import ButtonControl from '../controls/ButtonControl.vue';
 import CardsControl from '../controls/CardsControl.vue';
 import ChoiceControl from '../controls/ChoiceControl.vue';
@@ -13,11 +21,22 @@ import TextControl from '../controls/TextControl.vue';
 import TiltControl from '../controls/TiltControl.vue';
 import TouchpadControl from '../controls/TouchpadControl.vue';
 import { t } from '../i18n/fr';
-import { placeComponents } from './placement';
+import { gridArea, placeComponents } from './placement';
+import { PLAYERS } from './players';
 
 type InputKind = ClientPayload<'controller:input'>['k'];
 
-const props = defineProps<{ layout: Layout; privateValues: Record<string, unknown> }>();
+const props = withDefaults(
+  defineProps<{
+    layout: Layout;
+    privateValues: Record<string, unknown>;
+    // Orientation du téléphone ; le jeu peut en imposer une autre.
+    screen?: Orientation;
+    players?: PublicPlayer[];
+    playerId?: string | null;
+  }>(),
+  { screen: 'portrait', players: () => [], playerId: null },
+);
 const emit = defineEmits<{ input: [component: string, kind: InputKind, data?: unknown] }>();
 
 const CONTROLS: Partial<Record<Component['kind'], object>> = {
@@ -32,95 +51,102 @@ const CONTROLS: Partial<Record<Component['kind'], object>> = {
   label: LabelControl,
   status: StatusControl,
   cards: CardsControl,
+  avatar: AvatarControl,
 };
 
-const ROWS = [1, 2, 3] as const;
-const COLUMN_NAMES: Record<number, string> = { 1: 'left', 2: 'center', 3: 'right' };
+provide(
+  PLAYERS,
+  computed(() => ({ players: props.players, playerId: props.playerId })),
+);
 
-const rows = computed(() => {
-  const cells = placeComponents(props.layout);
-  return ROWS.map((row) => ({ row, cells: cells.filter((cell) => cell.row === row) })).filter(
-    (row) => row.cells.length > 0,
-  );
-});
+const ownColor = computed(
+  () => props.players.find((player) => player.playerId === props.playerId)?.color ?? 0,
+);
 
-function columnName(column: number | null): string {
-  return column === null ? 'all' : COLUMN_NAMES[column]!;
+function cellStyle(component: Component, rect: Parameters<typeof gridArea>[0]) {
+  return { gridArea: gridArea(rect), '--accent': playerColor(component.accent ?? ownColor.value) };
 }
+
+// Le serveur refuse aussi ces entrées : la manette ne les envoie pas.
+function onInput(component: Component, kind: InputKind, data?: unknown): void {
+  if (component.state !== 'disabled') emit('input', component.id, kind, data);
+}
+
+const placement = computed(() => placeComponents(props.layout, props.screen));
+const gridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${placement.value.grid.columns}, minmax(0, 1fr))`,
+  gridTemplateRows: `repeat(${placement.value.grid.rows}, minmax(min-content, 1fr))`,
+}));
 </script>
 
 <template>
-  <main class="controller-layout" :class="`orientation-${layout.orientation}`">
+  <main
+    class="controller-layout"
+    :class="`orientation-${placement.orientation}`"
+    :style="gridStyle"
+  >
     <h1 class="visually-hidden">{{ t.layout.title }}</h1>
-    <div v-for="{ row, cells } in rows" :key="row" class="row" :class="`row-${row}`">
-      <div
-        v-for="cell in cells"
-        :key="cell.key"
-        class="cell"
-        :class="`column-${columnName(cell.column)}`"
-        :data-cell="cell.key"
-      >
-        <template v-for="component in cell.components" :key="component.id">
-          <component
-            :is="CONTROLS[component.kind]"
-            v-if="CONTROLS[component.kind]"
-            :component="component"
-            :value="privateValues[component.id]"
-            :data-component="component.id"
-            @input="(kind: InputKind, data?: unknown) => emit('input', component.id, kind, data)"
-          />
-          <p v-else class="panel muted" :data-component="component.id">
-            {{ t.controls.unavailable(component.kind) }}
-          </p>
-        </template>
-      </div>
+    <!-- L'ordre du DOM suit la lecture de la grille : le focus au clavier aussi. -->
+    <div
+      v-for="{ component, rect } in placement.items"
+      :key="component.id"
+      class="cell"
+      :class="component.state ? `state-${component.state}` : undefined"
+      :style="cellStyle(component, rect)"
+    >
+      <p v-if="component.state === 'disabled'" class="visually-hidden">{{ t.layout.disabled }}</p>
+      <p v-else-if="component.state === 'highlighted'" class="visually-hidden">
+        {{ t.layout.highlighted }}
+      </p>
+      <component
+        :is="CONTROLS[component.kind]"
+        v-if="CONTROLS[component.kind]"
+        :component="component"
+        :value="privateValues[component.id]"
+        :data-component="component.id"
+        :aria-disabled="component.state === 'disabled' || undefined"
+        @input="(kind: InputKind, data?: unknown) => onInput(component, kind, data)"
+      />
+      <p v-else class="panel muted" :data-component="component.id">
+        {{ t.controls.unavailable(component.kind) }}
+      </p>
     </div>
   </main>
 </template>
 
 <style scoped>
+/* Grille du jeu. Une ligne garde au moins la hauteur de son contenu (texte agrandi) ; la page défile alors. */
 .controller-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-height: 100%;
+  display: grid;
+  gap: 0.75rem;
+  /* Hauteur fixée : les lignes se partagent l'écran au lieu de prendre la hauteur de la plus grande. */
+  height: 100%;
   padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
   overscroll-behavior: none;
   touch-action: manipulation;
 }
-/* Trois rangées : haut, milieu (le reste de la hauteur), bas. */
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.row-2 {
-  flex: 1;
-}
+/* 44 px au moins : taille minimale d'une cible tactile. */
 .cell {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 0.75rem;
-  min-width: 0;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius);
 }
-/* Les côtés gardent la taille de leurs composants ; un centre trop étroit passe à la ligne. */
-.column-left,
-.column-right {
-  flex: 0 0 auto;
+/* Grisé : estompé, rayé et sans toucher. L'état ne repose jamais sur la couleur seule. */
+.state-disabled {
+  opacity: 0.45;
+  filter: grayscale(1);
+  pointer-events: none;
+  outline: 3px dashed var(--outline);
+  outline-offset: 2px;
 }
-.column-center {
-  flex: 1 1 12rem;
-}
-.column-all {
-  flex: 1 1 100%;
-}
-.column-right {
-  margin-left: auto;
-}
-.orientation-landscape .column-center {
-  flex-basis: 8rem;
+/* Mis en avant : double contour épais dans la couleur d'accent. */
+.state-highlighted {
+  outline: 6px double var(--accent);
+  outline-offset: 4px;
 }
 </style>

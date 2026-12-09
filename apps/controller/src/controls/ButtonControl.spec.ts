@@ -5,7 +5,6 @@ import ButtonControl from './ButtonControl.vue';
 const component = {
   id: 'jump',
   kind: 'button',
-  area: 'right',
   label: { fr: 'Sauter', en: 'Jump' },
 } as const;
 

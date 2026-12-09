@@ -19,7 +19,6 @@ function setup() {
       component: {
         id: 'draw',
         kind: 'drawing',
-        area: 'center',
         label: { fr: 'Dessin', en: 'Draw' },
       },
     },

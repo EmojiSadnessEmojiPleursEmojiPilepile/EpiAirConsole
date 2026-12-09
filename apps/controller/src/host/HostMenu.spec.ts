@@ -9,6 +9,8 @@ const player = (playerId: string, nickname: string, status = 'connected'): Publi
   nickname,
   avatar,
   color: 0,
+
+  shape: 0,
   status: status as PublicPlayer['status'],
   simulated: false,
 });

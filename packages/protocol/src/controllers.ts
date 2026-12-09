@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { hasUniqueIds, slugSchema, type Component, type Layout } from './common.ts';
+import {
+  assetIdSchema,
+  hasUniqueIds,
+  slugSchema,
+  type Component,
+  type ComponentState,
+  type Layout,
+} from './common.ts';
 
 export const STROKE_MAX_POINTS = 200;
 export const DRAWING_DESCRIPTION_MAX_LENGTH = 200;
@@ -13,6 +20,14 @@ const unit = z.number().min(-1).max(1);
 const ratio = z.number().min(0).max(1);
 const vector = z.tuple([unit, unit]);
 const point = z.tuple([ratio, ratio]);
+const still = z.literal(0);
+
+// [avant/arrière, gauche/droite] : l'axe non demandé reste à 0.
+const TILT_VECTORS = {
+  both: vector,
+  horizontal: z.tuple([still, unit]),
+  vertical: z.tuple([unit, still]),
+} as const;
 
 function event<K extends string, D extends z.ZodType>(k: K, d: D) {
   return z.strictObject({ k: z.literal(k), d });
@@ -58,7 +73,10 @@ export function inputSchemaFor(component: Component): z.ZodType | null {
         event('clear', none),
       ]);
     case 'tilt':
-      return event('move', vector);
+      return event('move', TILT_VECTORS[component.axes]);
+    // Le jeu vérifie que la carte est dans la main du joueur.
+    case 'cards':
+      return z.union([event('select', slugSchema), event('play', slugSchema)]);
     default:
       return null;
   }
@@ -70,7 +88,20 @@ export const privateValueSchemas = {
   label: displayText,
   status: displayText,
   cards: z
-    .array(z.strictObject({ id: slugSchema, text: z.string().min(1).max(CARD_TEXT_MAX_LENGTH) }))
+    .array(
+      z
+        .strictObject({
+          id: slugSchema,
+          // Texte de la carte sans image ; texte alternatif de l'image sinon.
+          text: z.string().min(1).max(CARD_TEXT_MAX_LENGTH).optional(),
+          image: assetIdSchema.optional(),
+          faceDown: z.boolean().optional(),
+        })
+        .refine((card) => card.faceDown === true || card.text !== undefined, {
+          message: 'Une carte de face a un texte.',
+          path: ['text'],
+        }),
+    )
     .max(CARDS_MAX)
     .refine(hasUniqueIds, 'Deux cartes ont le même id.'),
 } as const;
@@ -89,6 +120,7 @@ export function matchesLayout(
   if (!component) return { ok: false, message: `Composant absent de la manette : ${input.c}.` };
   const schema = inputSchemaFor(component);
   if (!schema) return { ok: false, message: `${input.c} est un composant d'affichage.` };
+  if (component.state === 'disabled') return { ok: false, message: `${input.c} est grisé.` };
   const result = schema.safeParse({ k: input.k, d: input.d });
   return result.success
     ? { ok: true }
@@ -103,7 +135,7 @@ export function matchesPrivateValue(
   const component = findComponent(layout, componentId);
   if (!component) return { ok: false, message: `Composant absent de la manette : ${componentId}.` };
   if (!Object.hasOwn(privateValueSchemas, component.kind)) {
-    return { ok: false, message: `${componentId} n'est pas un composant d'affichage.` };
+    return { ok: false, message: `${componentId} n'accepte pas de message privé.` };
   }
   const schema = privateValueSchemas[component.kind as keyof typeof privateValueSchemas];
   const result = schema.safeParse(value);
@@ -113,4 +145,19 @@ export function matchesPrivateValue(
         ok: false,
         message: `Valeur invalide pour ${componentId} : ${z.prettifyError(result.error)}`,
       };
+}
+
+// Nouvel état d'un composant, sans renvoyer la disposition. Rend null si le composant est absent.
+export function withComponentState(
+  layout: Layout,
+  componentId: string,
+  state: ComponentState,
+): Layout | null {
+  if (!findComponent(layout, componentId)) return null;
+  return {
+    ...layout,
+    components: layout.components.map((component) =>
+      component.id === componentId ? { ...component, state } : component,
+    ),
+  };
 }

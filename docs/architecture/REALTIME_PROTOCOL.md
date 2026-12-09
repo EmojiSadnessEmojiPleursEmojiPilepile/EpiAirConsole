@@ -64,6 +64,8 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `game:started` | Serveur → tous | `{ gameId, matchId }` | La console charge l'iframe |
 | `game:set-controller` | Console → Serveur | `{ target, layout }` | `target` : `all` ou une liste de `playerId` |
 | `controller:layout` | Serveur → manette | `{ layout }` | Nouvelle disposition |
+| `game:component-state` | Console → Serveur | `{ target, component, state }` | Grise, remet ou met en avant un composant. Le serveur garde l'état dans la disposition |
+| `controller:component-state` | Serveur → manette | `{ component, state }` | Nouvel état d'un composant, sans nouvelle disposition |
 | `controller:input` | Manette → Serveur | `{ c, k, d }` | Format court : composant, type d'événement, données |
 | `game:input` | Serveur → console | `{ playerId, c, k, d, t }` | `t` : horodatage serveur (latence) |
 | `game:private` | Console → Serveur | `{ playerId, component, value }` | Met à jour un composant d'affichage d'un joueur ([ADR-0018](../adr/ADR-0018-declarative-controllers.md)) |
@@ -97,7 +99,7 @@ Chaque message entrant passe ces étapes, dans l'ordre (voir [ADR-0008](../adr/A
 2. Enveloppe et version.
 3. Schéma Zod du `type`.
 4. Droits : session valide, joueur non exclu, rôle hôte si nécessaire, rôle console si nécessaire.
-5. Cohérence avec l'état : salon dans le bon état ; composant présent dans la disposition actuelle du joueur ; c'est son tour si le service de tours est actif ; pour `game:set-controller`, chaque type de composant est déclaré dans `controllerComponents` du manifeste.
+5. Cohérence avec l'état : salon dans le bon état ; composant présent dans la disposition actuelle du joueur et non grisé ; c'est son tour si le service de tours est actif ; pour `game:set-controller`, chaque type de composant est déclaré dans `controllerComponents` du manifeste.
 6. Filtrage des textes (pseudos, saisies de texte).
 
 Un message refusé reçoit `error` et n'est jamais transmis.

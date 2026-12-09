@@ -8,7 +8,6 @@ function setup() {
       component: {
         id: 'vote',
         kind: 'choice',
-        area: 'center',
         label: { fr: 'Ton vote', en: 'Your vote' },
         choices: [
           { id: 'red', label: { fr: 'Rouge', en: 'Red' } },

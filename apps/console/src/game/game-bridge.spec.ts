@@ -16,6 +16,8 @@ const player = {
   nickname: 'Zoé',
   avatar: { type: 'preset', id: 'robot-01' },
   color: 0,
+
+  shape: 0,
   status: 'connected',
   simulated: false,
 } as const;
@@ -30,8 +32,8 @@ const state: GameState = {
 
 const layout = {
   id: 'main',
-  orientation: 'portrait',
-  components: [{ id: 'jump', kind: 'button', area: 'center', label: { fr: 'Sauter', en: 'Jump' } }],
+  portrait: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
 };
 
 const hello = { type: 'sdk:hello', payload: { protocol: 1, sdkVersion: '0.1.0' } };

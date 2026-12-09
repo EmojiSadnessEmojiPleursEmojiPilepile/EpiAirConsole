@@ -4,8 +4,24 @@ import LobbyView from './LobbyView.vue';
 
 const avatar = { type: 'preset', id: 'square' } as const;
 const players = [
-  { playerId: 'p1', nickname: 'Zoé', avatar, color: 0, status: 'connected', simulated: false },
-  { playerId: 'p2', nickname: 'Max', avatar, color: 1, status: 'disconnected', simulated: false },
+  {
+    playerId: 'p1',
+    nickname: 'Zoé',
+    avatar,
+    color: 0,
+    shape: 0,
+    status: 'connected',
+    simulated: false,
+  },
+  {
+    playerId: 'p2',
+    nickname: 'Max',
+    avatar,
+    color: 1,
+    shape: 1,
+    status: 'disconnected',
+    simulated: false,
+  },
 ] as const;
 
 function setup(roomState: 'lobby' | 'in-game' | 'results' = 'lobby', hostPlayerId = 'p1') {

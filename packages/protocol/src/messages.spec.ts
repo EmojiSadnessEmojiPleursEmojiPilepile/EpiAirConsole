@@ -13,15 +13,15 @@ const player = {
   nickname: 'Zoé',
   avatar: { type: 'preset', id: 'robot-01' },
   color: 3,
+
+  shape: 3,
   status: 'connected',
   simulated: false,
 };
 const layout = {
   id: 'main',
-  orientation: 'landscape',
-  components: [
-    { id: 'jump', kind: 'button', area: 'right-bottom', label: { fr: 'Sauter', en: 'Jump' } },
-  ],
+  landscape: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
 };
 const accessibility = {
   colorblindMode: 'none',
@@ -57,6 +57,10 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
   'game:set-controller': {
     valid: { target: 'all', layout },
     invalid: { target: [], layout },
+  },
+  'game:component-state': {
+    valid: { target: ['p1'], component: 'jump', state: 'disabled' },
+    invalid: { target: 'all', component: 'jump', state: 'hidden' },
   },
   'controller:input': {
     valid: { c: 'aim', k: 'move', d: [0.5, -1] },
@@ -124,7 +128,12 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
   },
   'controller:layout': {
     valid: { layout },
-    invalid: { layout: { ...layout, orientation: 'diagonal' } },
+    invalid: {
+      layout: {
+        ...layout,
+        landscape: { columns: 1, rows: 1, positions: { jump: { x: 1, y: 0, w: 1, h: 1 } } },
+      },
+    },
   },
   'game:input': {
     valid: { playerId: 'p1', c: 'jump', k: 'down', t: 1234 },
@@ -133,6 +142,10 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
   'controller:private': {
     valid: { component: 'hand', value: { cards: [] } },
     invalid: { component: 'Hand Cards' },
+  },
+  'controller:component-state': {
+    valid: { component: 'jump', state: 'highlighted' },
+    invalid: { component: 'jump' },
   },
   'controller:haptics': { valid: { pattern: [200] }, invalid: { pattern: [] } },
   'room:accessibility': {
@@ -198,12 +211,15 @@ describe('disposition de manette', () => {
     const answer = {
       id: 'answer',
       kind: 'text',
-      area: 'center',
       label: { fr: 'Réponse', en: 'Answer' },
       maxLength: 20,
     };
     const parsed = serverMessages['controller:layout'].parse({
-      layout: { ...layout, components: [answer] },
+      layout: {
+        ...layout,
+        components: [answer],
+        landscape: { columns: 1, rows: 1, positions: { answer: { x: 0, y: 0, w: 1, h: 1 } } },
+      },
     });
     expect(parsed.layout.components[0]).toHaveProperty('maxLength', 20);
   });

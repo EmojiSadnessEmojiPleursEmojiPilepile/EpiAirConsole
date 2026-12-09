@@ -74,6 +74,19 @@ describe('arrivée des joueurs', () => {
     });
   });
 
+  it('donne à chaque joueur une couleur et une forme que personne d’autre n’a', async () => {
+    const { console: consoleSocket, code } = await openRoom(server.port);
+    await joinRoom(server.port, code, 'Zoé');
+    await joinRoom(server.port, code, 'Malo');
+    const states = record(consoleSocket);
+    await joinRoom(server.port, code, 'Inès');
+    await settle();
+    const last = states.filter((message) => message.type === 'room:state').at(-1)!;
+    const players = last.payload.players as { color: number; shape: number }[];
+    expect(players.map((player) => player.color)).toEqual([0, 1, 2]);
+    expect(players.map((player) => player.shape)).toEqual([0, 1, 2]);
+  });
+
   it('ne diffuse jamais le jeton de session', async () => {
     const { console: consoleSocket, code } = await openRoom(server.port);
     const received = record(consoleSocket);

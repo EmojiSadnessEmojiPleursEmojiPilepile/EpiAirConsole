@@ -8,7 +8,6 @@ function setup() {
       component: {
         id: 'answer',
         kind: 'text',
-        area: 'center',
         maxLength: 30,
         label: { fr: 'Ta réponse', en: 'Your answer' },
       },

@@ -80,7 +80,7 @@ function onClick(): void {
 .press-button {
   min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
-  border: 3px solid var(--outline);
+  border: 3px solid var(--accent, var(--outline));
   border-radius: var(--radius);
   background: var(--action-main);
   color: var(--text-main);

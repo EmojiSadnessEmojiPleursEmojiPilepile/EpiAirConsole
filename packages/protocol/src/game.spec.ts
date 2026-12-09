@@ -19,6 +19,8 @@ const player = {
   nickname: 'Zoé',
   avatar: { type: 'preset', id: 'robot-01' },
   color: 0,
+
+  shape: 0,
   status: 'connected',
   simulated: false,
 };
@@ -32,8 +34,8 @@ const options = {
 };
 const layout = {
   id: 'main',
-  orientation: 'portrait',
-  components: [{ id: 'jump', kind: 'button', area: 'center', label: { fr: 'Sauter', en: 'Jump' } }],
+  portrait: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
 };
 const state = {
   players: [player],
@@ -109,6 +111,10 @@ describe('événements du jeu', () => {
 describe('requêtes du jeu', () => {
   checkFixtures(gameRequests, {
     'controller:set': { valid: { target: ['p1'], layout }, invalid: { target: 'p1', layout } },
+    'controller:state': {
+      valid: { target: 'all', component: 'jump', state: 'disabled' },
+      invalid: { target: 'all', component: 'jump' },
+    },
     'match:end': {
       valid: { results: [{ playerId: 'p1', score: 3, rank: 1 }] },
       invalid: { results: [{ playerId: 'p1', score: 1.5, rank: 1 }] },
@@ -121,6 +127,7 @@ describe('requêtes du jeu', () => {
 
   checkFixtures(gameRequestResponses, {
     'controller:set': { valid: {}, invalid: null },
+    'controller:state': { valid: {}, invalid: null },
     'match:end': { valid: {}, invalid: 'ok' },
     'achievement:unlock': { valid: {}, invalid: 0 },
   });

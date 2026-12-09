@@ -1,6 +1,4 @@
-import type { Layout } from '@capslock/protocol';
-
-type Orientation = Layout['orientation'];
+import type { Orientation } from '@capslock/protocol';
 
 // Seulement sur un écran tactile : sur ordinateur, le plein écran gênerait plus qu'il n'aide.
 export function isTouchDevice(win: Window = window): boolean {

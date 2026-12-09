@@ -45,6 +45,7 @@ Les manettes sont **100 % déclaratives** (option A).
 3. `@capslock/sdk-controller` est l'API publique de description des manettes : types, fonctions d'aide pour construire une disposition, format des données privées, motifs de vibration. Il ne dépend d'aucun framework.
 4. Un message privé met à jour un composant d'affichage de la manette d'un seul joueur : `{ component, value }`. Le serveur le valide comme une entrée : le composant existe dans la manette de ce joueur et la valeur respecte son schéma.
 5. Si un jeu a besoin d'un composant qui n'existe pas, l'équipe ajoute ce composant au monorepo. Un développeur extérieur le demande par une issue.
+6. Le jeu place chaque composant dans une grille qu'il déclare, une par orientation (`portrait`, `landscape`). Le schéma refuse un composant sans case, hors de la grille ou qui en chevauche un autre. Avec une seule grille, l'orientation est imposée.
 
 ## Conséquences
 
@@ -68,6 +69,7 @@ Les manettes sont **100 % déclaratives** (option A).
 >
 > Les composants Vue de rendu sont dans `apps/controller`. Le simulateur affiche la vraie manette dans des iframes ([ADR-0020](ADR-0020-controller-simulator.md)).
 - L'option C reste une évolution possible après la version 1, dans un nouvel ADR.
+- Amendement du 2026-12-09 : les grilles `portrait` et `landscape` remplacent la zone `area` et le champ `orientation` (point 6). Le SDK manette donne des modèles prêts ([Manettes et SDK](../architecture/CONTROLLERS_AND_SDK.md#2-format-de-description-dune-manette)).
 - Tests : un message privé vers un composant absent est refusé ; une valeur hors schéma est refusée ; les autres téléphones ne reçoivent rien.
 
 ## Documents liés

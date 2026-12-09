@@ -5,7 +5,6 @@ import StatusControl from './StatusControl.vue';
 const component = {
   id: 'info',
   kind: 'status',
-  area: 'top',
   label: { fr: 'Annonce', en: 'Announcement' },
 } as const;
 
