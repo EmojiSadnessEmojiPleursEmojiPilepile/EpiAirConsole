@@ -6,6 +6,8 @@ import {
   localizedTextSchema,
   privateValueSchemas,
   SDK_VERSION,
+  assetSrcset,
+  assetUrl,
   type Component,
   type ComponentState,
   type Grid,
@@ -13,7 +15,7 @@ import {
   type Layout,
 } from '@capslock/protocol';
 
-export { SDK_VERSION };
+export { SDK_VERSION, assetSrcset, assetUrl };
 export type { Component, ComponentState, Grid, GridRect, Layout };
 // Modèles de dispositions prêts à l'emploi : templates.action(...), templates.vote(...)…
 export * as templates from './templates.ts';

@@ -1,3 +1,4 @@
+import { assetSrcset, assetUrl } from '@capslock/protocol';
 import type {
   AccessibilityOptions,
   ComponentState,
@@ -59,6 +60,13 @@ export class Sdk {
       return options ? { ...options } : undefined;
     },
     room: (): AccessibilityOptions => ({ ...this.#state.accessibility.room }),
+  };
+
+  // Banque d'assets partagée (ADR-0016). La page du jeu vient du site de la console :
+  // l'adresse relative pointe vers la banque, même dans l'iframe sans allow-same-origin.
+  readonly assets = {
+    url: (id: string, density = 1): string => assetUrl(id, density),
+    srcset: (id: string): string => assetSrcset(id),
   };
 
   readonly controllers = {
