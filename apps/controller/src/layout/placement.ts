@@ -1,36 +1,39 @@
-import type { Component, Layout } from '@capslock/protocol';
+import {
+  forcedOrientation,
+  type Component,
+  type Grid,
+  type GridRect,
+  type Layout,
+  type Orientation,
+} from '@capslock/protocol';
 
-export interface Cell {
-  row: number;
-  // null : toute la largeur (zones `top` et `bottom` seules).
-  column: number | null;
+export interface PlacedComponent {
+  component: Component;
+  rect: GridRect;
 }
 
-const COLUMNS: Record<string, number> = { left: 1, center: 2, right: 3 };
-const ROWS: Record<string, number> = { top: 1, bottom: 3 };
-
-// Grille 3 × 3 : `left-top` → colonne 1, ligne 1. Sans ligne, le composant est au milieu.
-export function cellOf(area: string): Cell {
-  const parts = area.split('-');
-  const row = parts.map((part) => ROWS[part]).find((value) => value !== undefined) ?? 2;
-  const column = parts.map((part) => COLUMNS[part]).find((value) => value !== undefined);
-  if (column !== undefined) return { row, column };
-  return { row, column: row === 2 ? COLUMNS.center! : null };
+export interface Placement {
+  orientation: Orientation;
+  grid: Grid;
+  // Ordre de lecture (ligne, puis colonne) : c'est aussi l'ordre du focus au clavier.
+  items: PlacedComponent[];
 }
 
-export interface PlacedCell extends Cell {
-  key: string;
-  components: Component[];
+// L'orientation imposée par le jeu ; sinon celle du téléphone (le jeu a alors les deux grilles).
+export function chooseOrientation(layout: Layout, screen: Orientation): Orientation {
+  return forcedOrientation(layout) ?? screen;
 }
 
-// Les composants d'une même zone s'empilent, dans l'ordre de la disposition.
-export function placeComponents(layout: Layout): PlacedCell[] {
-  const cells = new Map<string, PlacedCell>();
-  for (const component of layout.components) {
-    const cell = cellOf(component.area);
-    const key = `${cell.row}-${cell.column ?? 'all'}`;
-    if (!cells.has(key)) cells.set(key, { ...cell, key, components: [] });
-    cells.get(key)!.components.push(component);
-  }
-  return [...cells.values()].sort((a, b) => a.row - b.row || (a.column ?? 0) - (b.column ?? 0));
+export function placeComponents(layout: Layout, screen: Orientation): Placement {
+  const orientation = chooseOrientation(layout, screen);
+  const grid = layout[orientation]!;
+  const items = layout.components
+    .map((component) => ({ component, rect: grid.positions[component.id]! }))
+    .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+  return { orientation, grid, items };
+}
+
+// Les lignes de CSS Grid commencent à 1, les cases du jeu à 0.
+export function gridArea(rect: GridRect): string {
+  return `${rect.y + 1} / ${rect.x + 1} / span ${rect.h} / span ${rect.w}`;
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SIMULATED_INPUT_MESSAGE } from '@capslock/protocol';
+import { forcedOrientation, SIMULATED_INPUT_MESSAGE } from '@capslock/protocol';
 import { io } from 'socket.io-client';
 import {
   computed,
@@ -112,14 +112,16 @@ const wakeLock = createWakeLock(
 );
 const orientationLocked = ref(false);
 const orientationTick = ref(0);
+// null : le jeu a une grille pour chaque orientation, la manette suit le téléphone.
+const forced = computed(() => (layout.value ? forcedOrientation(layout.value) : null));
+const screenOrientation = computed(() => {
+  void orientationTick.value;
+  return orientationMatches('landscape') ? 'landscape' : 'portrait';
+});
 const showRotate = computed(() => {
   void orientationTick.value;
-  const current = layout.value;
   return (
-    touch &&
-    current !== null &&
-    !orientationLocked.value &&
-    !orientationMatches(current.orientation)
+    touch && forced.value !== null && !orientationLocked.value && !orientationMatches(forced.value)
   );
 });
 
@@ -127,9 +129,9 @@ watch(phase, (value) => void (value === 'joined' ? wakeLock.acquire() : wakeLock
   immediate: true,
 });
 
-watch(layout, async (current) => {
+watch(forced, async (orientation) => {
   orientationLocked.value = false;
-  if (touch && current) orientationLocked.value = await lockOrientation(current.orientation);
+  if (touch && orientation) orientationLocked.value = await lockOrientation(orientation);
 });
 
 // Le plein écran demande un geste : il part avec l'appui sur « Rejoindre » ou « Reprendre ici ».
@@ -224,12 +226,13 @@ onUnmounted(() => {
       </main>
 
       <template v-else-if="phase === 'joined' && layout && roomState === 'in-game'">
-        <p v-if="showRotate" class="rotate-notice" role="status">
-          {{ t.layout.rotate[layout.orientation] }}
+        <p v-if="showRotate && forced" class="rotate-notice" role="status">
+          {{ t.layout.rotate[forced] }}
         </p>
         <ControllerLayout
           :layout="layout"
           :private-values="privateValues"
+          :screen="screenOrientation"
           @input="session.sendInput"
         />
       </template>
