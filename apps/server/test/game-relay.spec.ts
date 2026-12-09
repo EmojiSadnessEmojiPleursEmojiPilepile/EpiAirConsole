@@ -81,10 +81,27 @@ describe('dispositions de manette', () => {
     await launch();
     const layout = {
       ...buttonLayout,
-      components: [{ id: 'aim', kind: 'joystick', area: 'left', label: { fr: 'a', en: 'a' } }],
+      components: [{ id: 'aim', kind: 'joystick', label: { fr: 'a', en: 'a' } }],
+      landscape: { columns: 1, rows: 1, positions: { aim: { x: 0, y: 0 } } },
     };
     const ack = await request(consoleSocket, 'game:set-controller', { target: 'all', layout });
     expect(ack).toMatchObject({ ok: false, error: { code: 'invalid-payload' } });
+  });
+
+  it('refuse un composant qui sort de la grille', async () => {
+    await launch();
+    const layout = {
+      ...buttonLayout,
+      landscape: { columns: 2, rows: 1, positions: { jump: { x: 0, y: 0 }, hand: { x: 2, y: 0 } } },
+    };
+    const ack = await request(consoleSocket, 'game:set-controller', { target: 'all', layout });
+    expect(ack).toMatchObject({
+      ok: false,
+      error: {
+        code: 'invalid-payload',
+        message: expect.stringContaining('hand sort de la grille'),
+      },
+    });
   });
 
   it('envoie controller:layout aux seuls joueurs ciblés', async () => {

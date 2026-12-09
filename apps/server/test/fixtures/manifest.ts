@@ -30,9 +30,13 @@ const label = { fr: 'Nom', en: 'Name' };
 
 export const buttonLayout = {
   id: 'jeu',
-  orientation: 'landscape',
+  landscape: {
+    columns: 2,
+    rows: 1,
+    positions: { jump: { x: 0, y: 0, w: 1, h: 1 }, hand: { x: 1, y: 0, w: 1, h: 1 } },
+  },
   components: [
-    { id: 'jump', kind: 'button', area: 'right', label },
-    { id: 'hand', kind: 'cards', area: 'bottom', label },
+    { id: 'jump', kind: 'button', label },
+    { id: 'hand', kind: 'cards', label },
   ],
 };
