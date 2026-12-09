@@ -3,6 +3,7 @@ import {
   MAX_PLAYERS,
   REASON_MAX_LENGTH,
   accessibilityOptionsSchema,
+  componentStateSchema,
   controllerInputSchema,
   durationSchema,
   hapticsPatternSchema,
@@ -21,6 +22,7 @@ import { protocolErrorSchema } from './errors.ts';
 
 const empty = z.object({});
 const playerRef = z.object({ playerId: idSchema });
+const targetSchema = z.union([z.literal('all'), z.array(idSchema).min(1).max(MAX_PLAYERS)]);
 
 export const clientMessages = {
   'room:create': z.object({ locale: localeSchema }),
@@ -38,9 +40,12 @@ export const clientMessages = {
   'room:dev-mode': z.object({ enabled: z.boolean() }),
   'game:select': z.object({ gameId: slugSchema }),
   'game:launch': empty,
-  'game:set-controller': z.object({
-    target: z.union([z.literal('all'), z.array(idSchema).min(1).max(MAX_PLAYERS)]),
-    layout: layoutSchema,
+  'game:set-controller': z.object({ target: targetSchema, layout: layoutSchema }),
+  // Grise, remet ou met en avant un composant sans renvoyer la disposition.
+  'game:component-state': z.object({
+    target: targetSchema,
+    component: slugSchema,
+    state: componentStateSchema,
   }),
   'controller:input': controllerInputSchema,
   'game:private': z.object({ playerId: idSchema, component: slugSchema, value: z.unknown() }),
@@ -90,6 +95,7 @@ export const serverMessages = {
   'controller:layout': z.object({ layout: layoutSchema }),
   'game:input': controllerInputSchema.extend({ playerId: idSchema, t: timestampSchema }),
   'controller:private': z.object({ component: slugSchema, value: z.unknown() }),
+  'controller:component-state': z.object({ component: slugSchema, state: componentStateSchema }),
   'controller:haptics': z.object({ pattern: hapticsPatternSchema }),
   'room:accessibility': z.object({ playerId: idSchema, options: accessibilityOptionsSchema }),
   'net:pong': z.object({ clientTime: timestampSchema, serverTime: timestampSchema }),
@@ -121,6 +127,7 @@ export const consoleMessageTypes: readonly ClientMessageType[] = [
   'game:select',
   'game:launch',
   'game:set-controller',
+  'game:component-state',
   'game:private',
   'game:haptics',
   'game:turn',

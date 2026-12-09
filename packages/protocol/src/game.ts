@@ -59,6 +59,7 @@ export const gameEvents = {
 
 export const gameRequests = {
   'controller:set': clientMessages['game:set-controller'],
+  'controller:state': clientMessages['game:component-state'],
   'match:end': clientMessages['game:end'],
   'achievement:unlock': clientMessages['game:achievement'],
 } as const;
@@ -87,6 +88,7 @@ export const consoleRequests = {
 // Données de la réponse à chaque requête, par type de requête.
 export const gameRequestResponses = {
   'controller:set': empty,
+  'controller:state': empty,
   'match:end': empty,
   'achievement:unlock': empty,
 } as const;
