@@ -88,10 +88,9 @@ export const TEXT_INPUT_DEFAULT_MAX_LENGTH = 100;
 export const CHOICES_MIN = 2;
 export const CHOICES_MAX = 8;
 
-const AREA = '(left|right|center|top|bottom)';
-const areaSchema = z.string().regex(new RegExp(`^${AREA}(-${AREA})?$`));
+export const GRID_MAX_SIZE = 12;
 
-const base = { id: slugSchema, area: areaSchema, label: localizedTextSchema };
+const base = { id: slugSchema, label: localizedTextSchema };
 
 export function hasUniqueIds(items: readonly { id: string }[]): boolean {
   return new Set(items.map((item) => item.id)).size === items.length;
@@ -145,16 +144,102 @@ export const componentSchema = z.discriminatedUnion('kind', [
 ]);
 export type Component = z.infer<typeof componentSchema>;
 
-export const layoutSchema = z.strictObject({
-  id: slugSchema,
-  orientation: z.enum(['portrait', 'landscape']),
-  components: z
-    .array(componentSchema)
-    .min(1)
-    .max(LAYOUT_MAX_COMPONENTS)
-    .refine(hasUniqueIds, 'Deux composants ont le même id.'),
+export const ORIENTATIONS = ['portrait', 'landscape'] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+
+const gridIndex = z
+  .int()
+  .min(0)
+  .max(GRID_MAX_SIZE - 1);
+const gridSpan = z.int().min(1).max(GRID_MAX_SIZE);
+
+// Place d'un composant : x et y partent de 0 en haut à gauche ; w et h comptent des cases.
+export const gridRectSchema = z.strictObject({
+  x: gridIndex,
+  y: gridIndex,
+  w: gridSpan.default(1),
+  h: gridSpan.default(1),
 });
+export type GridRect = z.infer<typeof gridRectSchema>;
+
+// Grille déclarée par le jeu pour une orientation : sa taille et la place de chaque composant.
+export const gridSchema = z.strictObject({
+  columns: gridSpan,
+  rows: gridSpan,
+  positions: z.record(slugSchema, gridRectSchema),
+});
+export type Grid = z.infer<typeof gridSchema>;
+
+function overlaps(a: GridRect, b: GridRect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+// Chaque composant a une place dans la grille, sans en sortir ni en chevaucher un autre.
+function checkGrid(
+  grid: Grid,
+  ids: readonly string[],
+  orientation: Orientation,
+  ctx: z.RefinementCtx,
+): void {
+  const issue = (message: string): void => {
+    ctx.addIssue({ code: 'custom', path: [orientation], message });
+  };
+  for (const id of Object.keys(grid.positions)) {
+    if (!ids.includes(id)) issue(`Composant inconnu dans la grille : ${id}.`);
+  }
+  const placed: [string, GridRect][] = [];
+  for (const id of ids) {
+    const rect = grid.positions[id];
+    if (!rect) {
+      issue(`${id} n'a pas de place dans la grille.`);
+      continue;
+    }
+    if (rect.x + rect.w > grid.columns || rect.y + rect.h > grid.rows) {
+      issue(`${id} sort de la grille (${grid.columns} × ${grid.rows}).`);
+    }
+    const other = placed.find(([, taken]) => overlaps(rect, taken));
+    if (other) issue(`${id} chevauche ${other[0]}.`);
+    placed.push([id, rect]);
+  }
+}
+
+// Une grille par orientation. Avec une seule grille, la manette force cette orientation.
+export const layoutSchema = z
+  .strictObject({
+    id: slugSchema,
+    components: z
+      .array(componentSchema)
+      .min(1)
+      .max(LAYOUT_MAX_COMPONENTS)
+      .refine(hasUniqueIds, 'Deux composants ont le même id.'),
+    portrait: gridSchema.optional(),
+    landscape: gridSchema.optional(),
+  })
+  .superRefine((layout, ctx) => {
+    if (!layout.portrait && !layout.landscape) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Donne au moins une grille : portrait ou landscape.',
+      });
+      return;
+    }
+    const ids = layout.components.map((component) => component.id);
+    for (const orientation of ORIENTATIONS) {
+      const grid = layout[orientation];
+      if (grid) checkGrid(grid, ids, orientation, ctx);
+    }
+  });
 export type Layout = z.infer<typeof layoutSchema>;
+
+export function layoutOrientations(layout: Layout): Orientation[] {
+  return ORIENTATIONS.filter((orientation) => layout[orientation] !== undefined);
+}
+
+// L'orientation imposée par le jeu, ou null si la manette suit le téléphone.
+export function forcedOrientation(layout: Layout): Orientation | null {
+  const orientations = layoutOrientations(layout);
+  return orientations.length === 1 ? orientations[0]! : null;
+}
 
 export const inputEventSchema = z.enum([
   'down',

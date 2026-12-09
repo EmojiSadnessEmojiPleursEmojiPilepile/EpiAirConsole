@@ -6,7 +6,7 @@ import TiltControl from './TiltControl.vue';
 function setup() {
   const wrapper = mount(TiltControl, {
     props: {
-      component: { id: 'lean', kind: 'tilt', area: 'center', label: { fr: 'Pencher', en: 'Lean' } },
+      component: { id: 'lean', kind: 'tilt', label: { fr: 'Pencher', en: 'Lean' } },
     },
   });
   const button = (name: string) =>
@@ -113,7 +113,6 @@ describe('inclinaison', () => {
         component: {
           id: 'lean',
           kind: 'tilt',
-          area: 'center',
           label: { fr: 'Pencher', en: 'Lean' },
         },
       },

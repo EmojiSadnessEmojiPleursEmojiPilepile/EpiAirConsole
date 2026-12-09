@@ -8,7 +8,6 @@ function setup(axes: 'horizontal' | 'vertical' | 'both' = 'both') {
       component: {
         id: 'move',
         kind: 'dpad',
-        area: 'left',
         axes,
         label: { fr: 'Déplacement', en: 'Move' },
       },

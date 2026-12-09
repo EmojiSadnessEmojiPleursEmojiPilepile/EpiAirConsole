@@ -5,7 +5,6 @@ import LabelControl from './LabelControl.vue';
 const component = {
   id: 'role',
   kind: 'label',
-  area: 'top',
   label: { fr: 'Ton rôle', en: 'Your role' },
   text: { fr: 'Villageois', en: 'Villager' },
 } as const;

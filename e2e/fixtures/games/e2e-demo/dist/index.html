@@ -19,10 +19,8 @@
       sdk.match.ready();
       await sdk.controllers.set({
         id: 'main',
-        orientation: 'portrait',
-        components: [
-          { id: 'go', kind: 'button', area: 'center', label: { fr: 'Appuyer', en: 'Press' } },
-        ],
+        components: [{ id: 'go', kind: 'button', label: { fr: 'Appuyer', en: 'Press' } }],
+        portrait: { columns: 1, rows: 1, positions: { go: { x: 0, y: 0 } } },
       });
       document.getElementById('status').textContent = `Prêt : ${sdk.players.list().length} joueurs`;
       sdk.on('input', (playerId, input) => {

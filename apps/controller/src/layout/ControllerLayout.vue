@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ClientPayload, Component, Layout } from '@capslock/protocol';
+import type { ClientPayload, Component, Layout, Orientation } from '@capslock/protocol';
 import { computed } from 'vue';
 import ButtonControl from '../controls/ButtonControl.vue';
 import CardsControl from '../controls/CardsControl.vue';
@@ -13,11 +13,19 @@ import TextControl from '../controls/TextControl.vue';
 import TiltControl from '../controls/TiltControl.vue';
 import TouchpadControl from '../controls/TouchpadControl.vue';
 import { t } from '../i18n/fr';
-import { placeComponents } from './placement';
+import { gridArea, placeComponents } from './placement';
 
 type InputKind = ClientPayload<'controller:input'>['k'];
 
-const props = defineProps<{ layout: Layout; privateValues: Record<string, unknown> }>();
+const props = withDefaults(
+  defineProps<{
+    layout: Layout;
+    privateValues: Record<string, unknown>;
+    // Orientation du téléphone ; le jeu peut en imposer une autre.
+    screen?: Orientation;
+  }>(),
+  { screen: 'portrait' },
+);
 const emit = defineEmits<{ input: [component: string, kind: InputKind, data?: unknown] }>();
 
 const CONTROLS: Partial<Record<Component['kind'], object>> = {
@@ -34,93 +42,61 @@ const CONTROLS: Partial<Record<Component['kind'], object>> = {
   cards: CardsControl,
 };
 
-const ROWS = [1, 2, 3] as const;
-const COLUMN_NAMES: Record<number, string> = { 1: 'left', 2: 'center', 3: 'right' };
-
-const rows = computed(() => {
-  const cells = placeComponents(props.layout);
-  return ROWS.map((row) => ({ row, cells: cells.filter((cell) => cell.row === row) })).filter(
-    (row) => row.cells.length > 0,
-  );
-});
-
-function columnName(column: number | null): string {
-  return column === null ? 'all' : COLUMN_NAMES[column]!;
-}
+const placement = computed(() => placeComponents(props.layout, props.screen));
+const gridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${placement.value.grid.columns}, minmax(0, 1fr))`,
+  gridTemplateRows: `repeat(${placement.value.grid.rows}, minmax(min-content, 1fr))`,
+}));
 </script>
 
 <template>
-  <main class="controller-layout" :class="`orientation-${layout.orientation}`">
+  <main
+    class="controller-layout"
+    :class="`orientation-${placement.orientation}`"
+    :style="gridStyle"
+  >
     <h1 class="visually-hidden">{{ t.layout.title }}</h1>
-    <div v-for="{ row, cells } in rows" :key="row" class="row" :class="`row-${row}`">
-      <div
-        v-for="cell in cells"
-        :key="cell.key"
-        class="cell"
-        :class="`column-${columnName(cell.column)}`"
-        :data-cell="cell.key"
-      >
-        <template v-for="component in cell.components" :key="component.id">
-          <component
-            :is="CONTROLS[component.kind]"
-            v-if="CONTROLS[component.kind]"
-            :component="component"
-            :value="privateValues[component.id]"
-            :data-component="component.id"
-            @input="(kind: InputKind, data?: unknown) => emit('input', component.id, kind, data)"
-          />
-          <p v-else class="panel muted" :data-component="component.id">
-            {{ t.controls.unavailable(component.kind) }}
-          </p>
-        </template>
-      </div>
+    <!-- L'ordre du DOM suit la lecture de la grille : le focus au clavier aussi. -->
+    <div
+      v-for="{ component, rect } in placement.items"
+      :key="component.id"
+      class="cell"
+      :style="{ gridArea: gridArea(rect) }"
+    >
+      <component
+        :is="CONTROLS[component.kind]"
+        v-if="CONTROLS[component.kind]"
+        :component="component"
+        :value="privateValues[component.id]"
+        :data-component="component.id"
+        @input="(kind: InputKind, data?: unknown) => emit('input', component.id, kind, data)"
+      />
+      <p v-else class="panel muted" :data-component="component.id">
+        {{ t.controls.unavailable(component.kind) }}
+      </p>
     </div>
   </main>
 </template>
 
 <style scoped>
+/* Grille du jeu. Une ligne garde au moins la hauteur de son contenu (texte agrandi) ; la page défile alors. */
 .controller-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-height: 100%;
+  display: grid;
+  gap: 0.75rem;
+  /* Hauteur fixée : les lignes se partagent l'écran au lieu de prendre la hauteur de la plus grande. */
+  height: 100%;
   padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
   overscroll-behavior: none;
   touch-action: manipulation;
 }
-/* Trois rangées : haut, milieu (le reste de la hauteur), bas. */
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.row-2 {
-  flex: 1;
-}
+/* 44 px au moins : taille minimale d'une cible tactile. */
 .cell {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 0.75rem;
-  min-width: 0;
-}
-/* Les côtés gardent la taille de leurs composants ; un centre trop étroit passe à la ligne. */
-.column-left,
-.column-right {
-  flex: 0 0 auto;
-}
-.column-center {
-  flex: 1 1 12rem;
-}
-.column-all {
-  flex: 1 1 100%;
-}
-.column-right {
-  margin-left: auto;
-}
-.orientation-landscape .column-center {
-  flex-basis: 8rem;
+  min-width: 44px;
+  min-height: 44px;
 }
 </style>

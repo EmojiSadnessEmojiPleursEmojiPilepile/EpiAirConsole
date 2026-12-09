@@ -32,8 +32,8 @@ const options = {
 };
 const layout = {
   id: 'main',
-  orientation: 'portrait',
-  components: [{ id: 'jump', kind: 'button', area: 'center', label: { fr: 'Sauter', en: 'Jump' } }],
+  portrait: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
 };
 const state = {
   players: [player],

@@ -8,11 +8,19 @@ const avatar = { type: 'preset', id: 'robot-01' } as const;
 const label = { fr: 'Nom', en: 'Name' };
 const layout = layoutSchema.parse({
   id: 'jeu',
-  orientation: 'landscape',
+  landscape: {
+    columns: 3,
+    rows: 1,
+    positions: {
+      jump: { x: 0, y: 0, w: 1, h: 1 },
+      move: { x: 1, y: 0, w: 1, h: 1 },
+      hand: { x: 2, y: 0, w: 1, h: 1 },
+    },
+  },
   components: [
-    { id: 'jump', kind: 'button', area: 'right', label },
-    { id: 'move', kind: 'joystick', area: 'left', label },
-    { id: 'hand', kind: 'cards', area: 'bottom', label },
+    { id: 'jump', kind: 'button', label },
+    { id: 'move', kind: 'joystick', label },
+    { id: 'hand', kind: 'cards', label },
   ],
 });
 
@@ -162,10 +170,14 @@ describe('règle 7 : gestion réservée à l’hôte et à la console', () => {
 describe('étape 6 : filtrage des textes', () => {
   const textLayout = layoutSchema.parse({
     id: 'quiz',
-    orientation: 'portrait',
+    portrait: {
+      columns: 1,
+      rows: 2,
+      positions: { answer: { x: 0, y: 0, w: 1, h: 1 }, sketch: { x: 0, y: 1, w: 1, h: 1 } },
+    },
     components: [
-      { id: 'answer', kind: 'text', area: 'center', label, maxLength: 40 },
-      { id: 'sketch', kind: 'drawing', area: 'top', label },
+      { id: 'answer', kind: 'text', label, maxLength: 40 },
+      { id: 'sketch', kind: 'drawing', label },
     ],
   });
 

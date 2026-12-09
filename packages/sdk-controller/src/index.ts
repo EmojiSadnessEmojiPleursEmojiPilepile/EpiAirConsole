@@ -7,11 +7,15 @@ import {
   privateValueSchemas,
   SDK_VERSION,
   type Component,
+  type Grid,
+  type GridRect,
   type Layout,
 } from '@capslock/protocol';
 
 export { SDK_VERSION };
-export type { Component, Layout };
+export type { Component, Grid, GridRect, Layout };
+// Modèles de dispositions prêts à l'emploi : templates.action(...), templates.vote(...)…
+export * as templates from './templates.ts';
 export type ComponentKind = Component['kind'];
 export type ComponentOf<K extends ComponentKind> = Extract<Component, { kind: K }>;
 export type ComponentOptions<K extends ComponentKind> = Omit<
