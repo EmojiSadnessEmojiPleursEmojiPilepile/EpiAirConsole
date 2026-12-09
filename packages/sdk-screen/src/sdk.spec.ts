@@ -4,7 +4,7 @@ import { ErrorReporter } from './error-reporter.ts';
 import { Sdk } from './sdk.ts';
 
 const zoe = { ...player };
-const max = { ...player, playerId: 'p2', nickname: 'Max', color: 1 };
+const max = { ...player, playerId: 'p2', nickname: 'Max', color: 1, shape: 1 };
 const large = { ...gameState().accessibility.room, textSize: 'large' as const };
 const layout = {
   id: 'main',
@@ -154,6 +154,16 @@ describe('requêtes du jeu', () => {
     const some = sdk.controllers.set(layout, { to: ['p2'] });
     expect(await answer()).toMatchObject({ payload: { target: ['p2'], layout } });
     await some;
+  });
+
+  it('controllers.state grise ou met en avant un composant', async () => {
+    const state = sdk.controllers.state('jump', 'disabled', { to: ['p1'] });
+    expect(await answer()).toEqual({
+      id: 0,
+      type: 'controller:state',
+      payload: { target: ['p1'], component: 'jump', state: 'disabled' },
+    });
+    await expect(state).resolves.toBeUndefined();
   });
 
   it('match.end envoie les résultats', async () => {
