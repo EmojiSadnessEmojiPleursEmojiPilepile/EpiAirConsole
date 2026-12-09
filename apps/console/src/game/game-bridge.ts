@@ -34,6 +34,7 @@ type Frame = { readonly contentWindow: Pick<Window, 'postMessage'> | null };
 // Tableau 7.3 de CONTROLLERS_AND_SDK.md : message du jeu → message du serveur.
 const GAME_TO_SERVER: Readonly<Record<string, ClientMessageType>> = {
   'controller:set': 'game:set-controller',
+  'controller:state': 'game:component-state',
   'player:private': 'game:private',
   'player:haptics': 'game:haptics',
   'turn:set': 'game:turn',

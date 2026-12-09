@@ -1,5 +1,6 @@
 import type {
   AccessibilityOptions,
+  ComponentState,
   GameState,
   Layout,
   PublicPlayer,
@@ -66,6 +67,18 @@ export class Sdk {
       await this.#channel.request('controller:set', { target, layout });
       const changed = target === 'all' ? this.#state.players.map((p) => p.playerId) : target;
       for (const playerId of changed) this.input.reset(playerId);
+    },
+    // Grise ('disabled'), met en avant ('highlighted') ou remet ('normal') un composant.
+    state: async (
+      component: string,
+      state: ComponentState,
+      options: { to?: string[] } = {},
+    ): Promise<void> => {
+      await this.#channel.request('controller:state', {
+        target: options.to ?? 'all',
+        component,
+        state,
+      });
     },
   };
 
