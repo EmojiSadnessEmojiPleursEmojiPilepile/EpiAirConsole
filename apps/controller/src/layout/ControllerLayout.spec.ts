@@ -94,3 +94,78 @@ describe('disposition de la manette', () => {
     expect(setup().get('[data-component="later"]').text()).toContain('hologram');
   });
 });
+
+describe('couleur d’accent et états des composants', () => {
+  const avatar = { type: 'preset', id: 'square' } as const;
+  const players = [
+    {
+      playerId: 'p1',
+      nickname: 'Zoé',
+      avatar,
+      color: 5,
+      shape: 0,
+      status: 'connected',
+      simulated: false,
+    },
+    {
+      playerId: 'p2',
+      nickname: 'Max',
+      avatar,
+      color: 2,
+      shape: 3,
+      status: 'connected',
+      simulated: false,
+    },
+  ] as const;
+  const withStates: Layout = {
+    ...layout,
+    components: [
+      {
+        id: 'move',
+        kind: 'dpad',
+        axes: 'horizontal',
+        label: label('Déplacement'),
+        state: 'highlighted',
+      },
+      { id: 'jump', kind: 'button', label: label('Sauter'), state: 'disabled', accent: 1 },
+      { id: 'info', kind: 'avatar', label: label('Adversaire'), player: 'p2' },
+      { id: 'aim', kind: 'joystick', label: label('Viser') },
+      { id: 'later', kind: 'label', label: label('Plus tard') },
+    ],
+  };
+
+  function mountStates() {
+    return mount(ControllerLayout, {
+      props: { layout: withStates, privateValues: {}, players: [...players], playerId: 'p1' },
+    });
+  }
+  const cellOf = (wrapper: ReturnType<typeof mountStates>, id: string) =>
+    wrapper.get(`[data-component="${id}"]`).element.closest('.cell') as HTMLElement;
+
+  it('prend la couleur du joueur, ou l’accent donné par le jeu', () => {
+    const wrapper = mountStates();
+    expect(cellOf(wrapper, 'aim').style.getPropertyValue('--accent')).toBe('var(--color-mist)');
+    expect(cellOf(wrapper, 'jump').style.getPropertyValue('--accent')).toBe('var(--color-flame)');
+  });
+
+  it('grise un composant : il est annoncé et n’envoie plus rien', async () => {
+    const wrapper = mountStates();
+    const cell = cellOf(wrapper, 'jump');
+    expect(cell.classList).toContain('state-disabled');
+    expect(cell.textContent).toContain('Indisponible pour le moment.');
+    const jump = wrapper.get('[data-component="jump"]');
+    expect(jump.attributes('aria-disabled')).toBe('true');
+    await jump.trigger('pointerdown');
+    expect(wrapper.emitted('input')).toBeUndefined();
+  });
+
+  it('met un composant en avant', () => {
+    const cell = cellOf(mountStates(), 'move');
+    expect(cell.classList).toContain('state-highlighted');
+    expect(cell.textContent).toContain('Mis en avant.');
+  });
+
+  it('donne les joueurs du salon au composant avatar', () => {
+    expect(mountStates().get('[data-component="info"]').text()).toContain('Max');
+  });
+});

@@ -19,6 +19,8 @@ const player = {
   nickname: 'Zoé',
   avatar: AVATAR,
   color: 2,
+
+  shape: 2,
   status: 'connected',
   simulated: false,
 };
@@ -478,6 +480,14 @@ describe('entrées et messages privés', () => {
     socket.receive('controller:private', { component: 'info', value: 'À toi' });
     socket.receive('controller:layout', { layout });
     expect(session.privateValues.value).toEqual({});
+  });
+
+  it('change l’état d’un composant sans nouvelle disposition', async () => {
+    const session = await playing();
+    socket.receive('controller:component-state', { component: 'jump', state: 'disabled' });
+    expect(session.layout.value?.components[0]).toMatchObject({ id: 'jump', state: 'disabled' });
+    socket.receive('controller:component-state', { component: 'ghost', state: 'disabled' });
+    expect(session.layout.value?.components).toHaveLength(1);
   });
 });
 
