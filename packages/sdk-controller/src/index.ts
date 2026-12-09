@@ -7,13 +7,14 @@ import {
   privateValueSchemas,
   SDK_VERSION,
   type Component,
+  type ComponentState,
   type Grid,
   type GridRect,
   type Layout,
 } from '@capslock/protocol';
 
 export { SDK_VERSION };
-export type { Component, Grid, GridRect, Layout };
+export type { Component, ComponentState, Grid, GridRect, Layout };
 // Modèles de dispositions prêts à l'emploi : templates.action(...), templates.vote(...)…
 export * as templates from './templates.ts';
 export type ComponentKind = Component['kind'];
@@ -63,6 +64,7 @@ export const tilt = helper('tilt');
 export const label = helper('label');
 export const status = helper('status');
 export const cards = helper('cards');
+export const avatar = helper('avatar');
 
 export function layout(options: LayoutOptions): Layout {
   return parseOrThrow(layoutSchema, options, `Disposition ${options.id}`);

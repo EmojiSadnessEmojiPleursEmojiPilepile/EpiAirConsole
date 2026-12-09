@@ -6,6 +6,8 @@ const player = {
   nickname: 'Zoé',
   avatar: { type: 'preset', id: 'robot-01' },
   color: 0,
+
+  shape: 0,
   status: 'connected',
   simulated: false,
 } as const;

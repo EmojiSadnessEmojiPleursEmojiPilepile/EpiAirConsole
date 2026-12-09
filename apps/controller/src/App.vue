@@ -233,6 +233,8 @@ onUnmounted(() => {
           :layout="layout"
           :private-values="privateValues"
           :screen="screenOrientation"
+          :players="players"
+          :player-id="playerId"
           @input="session.sendInput"
         />
       </template>

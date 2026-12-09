@@ -280,3 +280,58 @@ describe('mesure de la latence', () => {
     expect(seen.map((m) => m.type)).not.toContain('net:latency');
   });
 });
+
+describe('états des composants', () => {
+  async function setState(target: 'all' | string[], state: string, component = 'jump') {
+    return request(consoleSocket, 'game:component-state', { target, component, state });
+  }
+
+  it('grise un composant sans renvoyer la manette, puis refuse ses entrées', async () => {
+    await launch();
+    await showLayout();
+    await settle();
+    const seenByGuest = record(guest.socket);
+    const received = waitFor(guest.socket, 'controller:component-state');
+    expect(await setState([guest.playerId], 'disabled')).toEqual({ ok: true, data: {} });
+    expect((await received).payload).toEqual({ component: 'jump', state: 'disabled' });
+    expect(seenByGuest.map((m) => m.type)).not.toContain('controller:layout');
+
+    const refused = await request(guest.socket, 'controller:input', { c: 'jump', k: 'down' });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-payload', message: 'jump est grisé.' },
+    });
+    const other = await request(host.socket, 'controller:input', { c: 'jump', k: 'down' });
+    expect(other).toMatchObject({ ok: true });
+
+    await setState([guest.playerId], 'normal');
+    const again = await request(guest.socket, 'controller:input', { c: 'jump', k: 'down' });
+    expect(again).toMatchObject({ ok: true });
+  });
+
+  it('garde l’état pour le joueur qui reprend sa session', async () => {
+    await launch();
+    await showLayout();
+    await setState('all', 'highlighted');
+    guest.socket.disconnect();
+    const socket = await connectClient(server.port, '/controller');
+    const layout = waitFor(socket, 'controller:layout');
+    await request(socket, 'room:resume', { code, sessionToken: guest.sessionToken });
+    expect((await layout).payload).toMatchObject({
+      layout: { components: [{ id: 'jump', state: 'highlighted' }, { id: 'hand' }] },
+    });
+  });
+
+  it('refuse un composant absent ou une manette pas encore affichée', async () => {
+    await launch();
+    expect(await setState('all', 'disabled')).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-state' },
+    });
+    await showLayout();
+    expect(await setState('all', 'disabled', 'ghost')).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-state', message: 'Composant absent de la manette : ghost.' },
+    });
+  });
+});

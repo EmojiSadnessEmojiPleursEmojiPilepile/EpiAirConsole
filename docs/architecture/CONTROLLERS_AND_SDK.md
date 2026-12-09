@@ -58,6 +58,8 @@ Une disposition de manette est un objet JSON validé par Zod. Le SDK manette (`s
 | `components[].id` | Identifiant utilisé dans les entrées (`c`) |
 | `components[].kind` | Type de composant (section 3) |
 | `components[].label` | Nom accessible, en français et en anglais (obligatoire) |
+| `components[].accent` | Couleur d'un joueur, de 0 à 7 (section 3.1). Facultatif |
+| `components[].state` | `normal`, `disabled` ou `highlighted` (section 3.1). Facultatif |
 | options propres au composant | Exemple : `choices` pour le choix multiple, `maxLength` pour la saisie |
 | `portrait`, `landscape` | Grille de placement pour chaque orientation. Le jeu en donne au moins une. |
 | `columns`, `rows` | Taille de la grille : 1 à 12 cases |
@@ -95,11 +97,25 @@ Le SDK manette donne des modèles prêts, avec les deux grilles :
 | `text` | Saisie de texte | `submit` | chaîne (filtrée par le serveur) | `<label>` ; clavier du système |
 | `choice` | Choix multiple | `submit` | identifiant du choix | Groupe de boutons radio |
 | `drawing` | Dessin au doigt | `stroke`, `submit`, `clear` | points du trait | Description textuelle facultative |
-| `tilt` | Capteur d'inclinaison | `move` | `[beta, gamma]` normalisés | **Alternative tactile obligatoire** |
+| `tilt` | Capteur d'inclinaison | `move` | `[avant/arrière, gauche/droite]` entre -1 et 1. Option `axes` : `horizontal`, `vertical` ou `both` ; l'autre axe reste à 0 | **Alternative tactile obligatoire** |
+| `cards` | Cartes du joueur | `select`, `play` | identifiant de la carte | Boutons ; un appui choisit la carte, un second la joue |
 
-Composants d'affichage (sans entrée) proposés : `label` (texte), `status` (annonce `aria-live`), `cards` (liste de cartes privées).
+Composants d'affichage (sans entrée) : `label` (texte), `status` (annonce `aria-live`), `avatar` (forme, couleur et pseudo d'un joueur). L'option `player` de `avatar` donne l'id d'un autre joueur ; sans elle, le composant montre le joueur de la manette.
+
+Le composant `cards` reçoit la main par message privé. Chaque carte est `{ id, text, image, faceDown }` :
+- de face, avec un texte, ou une image de la banque d'assets et son texte alternatif (`text`) ;
+- de dos, avec `faceDown: true`.
+
+L'option `spread` vaut `hand` (la main, par défaut) ou `single` (une carte en grand). Le jeu vérifie que la carte jouée est dans la main.
 
 Un message privé met à jour un composant d'affichage de la manette d'un seul joueur : `{ component, value }`. Le serveur vérifie que ce composant existe dans la manette du joueur et que la valeur respecte son schéma.
+
+### 3.1 Couleur d'accent et états
+- `accent` : couleur d'un joueur, de 0 à 7. Sans `accent`, le composant prend la couleur du joueur de la manette.
+- `state` : `normal`, `disabled` (grisé) ou `highlighted` (mis en avant). Le jeu le donne dans la disposition, puis le change pendant la partie sans renvoyer la manette.
+- Le serveur garde l'état dans la disposition du joueur. Une manette qui se reconnecte le retrouve.
+- Le serveur refuse une entrée d'un composant grisé.
+- Un état ne repose jamais sur la couleur seule. Un composant grisé est estompé et entouré de tirets ; un composant mis en avant a un double contour. Le lecteur d'écran annonce l'état.
 
 ## 4. Capteurs et fonctions du navigateur mobile
 | Fonction | API | iOS (Safari) | Android (Chrome) | Plan |
@@ -187,6 +203,7 @@ sdk.on('error', (error) => {})                  // Événement du jeu refusé (s
 // Requêtes du jeu : la promesse se résout quand le serveur accepte
 await sdk.controllers.set(layout)                     // Même manette pour tous
 await sdk.controllers.set(layout, { to: [playerId] }) // Manette d'un joueur
+await sdk.controllers.state('jump', 'disabled')       // Grise un composant chez tous les joueurs
 await sdk.match.end([{ playerId, score, rank }])      // Fin + scores
 await sdk.achievements.unlock(playerId, 'first-blood')
 
@@ -287,6 +304,7 @@ sequenceDiagram
 | `sdk:log` | Événement | `{ level, message }` | — (journal du mode développeur) |
 | `match:ready` | Événement | `{}` | — (la console passe en « Playing ») |
 | `controller:set` | Requête | `{ target, layout }` | `game:set-controller` |
+| `controller:state` | Requête | `{ target, component, state }` | `game:component-state` |
 | `player:private` | Événement | `{ playerId, component, value }` | `game:private` |
 | `player:haptics` | Événement | `{ playerId, pattern }` | `game:haptics` |
 | `turn:set` | Événement | `{ playerId }` | `game:turn` |

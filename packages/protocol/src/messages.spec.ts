@@ -13,6 +13,8 @@ const player = {
   nickname: 'Zoé',
   avatar: { type: 'preset', id: 'robot-01' },
   color: 3,
+
+  shape: 3,
   status: 'connected',
   simulated: false,
 };
@@ -55,6 +57,10 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
   'game:set-controller': {
     valid: { target: 'all', layout },
     invalid: { target: [], layout },
+  },
+  'game:component-state': {
+    valid: { target: ['p1'], component: 'jump', state: 'disabled' },
+    invalid: { target: 'all', component: 'jump', state: 'hidden' },
   },
   'controller:input': {
     valid: { c: 'aim', k: 'move', d: [0.5, -1] },
@@ -136,6 +142,10 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
   'controller:private': {
     valid: { component: 'hand', value: { cards: [] } },
     invalid: { component: 'Hand Cards' },
+  },
+  'controller:component-state': {
+    valid: { component: 'jump', state: 'highlighted' },
+    invalid: { component: 'jump' },
   },
   'controller:haptics': { valid: { pattern: [200] }, invalid: { pattern: [] } },
   'room:accessibility': {

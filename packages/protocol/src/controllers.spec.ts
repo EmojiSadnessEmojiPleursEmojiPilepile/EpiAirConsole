@@ -6,7 +6,13 @@ import {
   layoutSchema,
   type Layout,
 } from './common.ts';
-import { CARDS_MAX, STROKE_MAX_POINTS, matchesLayout, matchesPrivateValue } from './controllers.ts';
+import {
+  CARDS_MAX,
+  STROKE_MAX_POINTS,
+  matchesLayout,
+  matchesPrivateValue,
+  withComponentState,
+} from './controllers.ts';
 
 const label = { fr: 'Nom', en: 'Name' };
 
@@ -30,7 +36,10 @@ const components = {
   label: { id: 'title', kind: 'label', label, text: { fr: 'Salut', en: 'Hi' } },
   status: { id: 'info', kind: 'status', label },
   cards: { id: 'hand', kind: 'cards', label },
+  avatar: { id: 'me', kind: 'avatar', label, player: 'p2' },
 };
+
+const tilts = { side: 'horizontal', pitch: 'vertical' } as const;
 
 // Une colonne : un composant par ligne.
 const column = (ids: string[]) => ({
@@ -45,6 +54,12 @@ const layout: Layout = layoutSchema.parse({
   landscape: column(Object.values(components).map((component) => component.id)),
 });
 
+const tiltLayout: Layout = layoutSchema.parse({
+  id: 'tilts',
+  components: Object.entries(tilts).map(([id, axes]) => ({ id, kind: 'tilt', label, axes })),
+  portrait: column(Object.keys(tilts)),
+});
+
 describe('schémas des composants', () => {
   it.each(Object.entries(components))('accepte un composant %s valide', (_, component) => {
     expect(componentSchema.safeParse(component).success).toBe(true);
@@ -55,6 +70,10 @@ describe('schémas des composants', () => {
     ['avec une option inconnue', { ...components.button, color: 'red' }],
     ["avec l'ancienne zone area", { ...components.button, area: 'left' }],
     ['dpad aux axes inconnus', { ...components.dpad, axes: 'diagonal' }],
+    ['tilt aux axes inconnus', { ...components.tilt, axes: 'diagonal' }],
+    ['avec un accent hors des 8 couleurs', { ...components.button, accent: 8 }],
+    ['avec un état inconnu', { ...components.button, state: 'hidden' }],
+    ['cards à la disposition inconnue', { ...components.cards, spread: 'fan' }],
     ['text au-delà du plafond de 120', { ...components.text, maxLength: 121 }],
     ['choice à un seul choix', { ...components.choice, choices: [components.choice.choices[0]] }],
     [
@@ -167,6 +186,8 @@ describe('matchesLayout', () => {
     ['drawing validé', { c: 'sketch', k: 'submit', d: 'Un chat' }],
     ['drawing effacé', { c: 'sketch', k: 'clear' }],
     ['tilt', { c: 'steer', k: 'move', d: [0, -1] }],
+    ['carte choisie', { c: 'hand', k: 'select', d: 'c-1' }],
+    ['carte jouée', { c: 'hand', k: 'play', d: 'c-1' }],
   ])('accepte une entrée %s valide', (_, input) => {
     expect(matchesLayout(input, layout)).toEqual({ ok: true });
   });
@@ -176,6 +197,8 @@ describe('matchesLayout', () => {
     ['touchpad hors bornes', { c: 'pad', k: 'move', d: [-0.1, 0.5] }],
     ['tilt hors bornes', { c: 'steer', k: 'move', d: [0, 2] }],
     ['dpad hors axe', { c: 'move', k: 'down', d: 'up' }],
+    ['carte sans id', { c: 'hand', k: 'play' }],
+    ['carte avec un événement inconnu', { c: 'hand', k: 'down', d: 'c-1' }],
     ['button avec données', { c: 'jump', k: 'down', d: 1 }],
     ['button avec un événement inconnu', { c: 'jump', k: 'move' }],
     ['text trop long', { c: 'answer', k: 'submit', d: 'bonjour' }],
@@ -190,6 +213,15 @@ describe('matchesLayout', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('garde à 0 l’axe de tilt que le jeu n’a pas demandé', () => {
+    expect(matchesLayout({ c: 'side', k: 'move', d: [0, 0.4] }, tiltLayout)).toEqual({ ok: true });
+    expect(matchesLayout({ c: 'pitch', k: 'move', d: [-0.4, 0] }, tiltLayout)).toEqual({
+      ok: true,
+    });
+    expect(matchesLayout({ c: 'side', k: 'move', d: [0.2, 0.4] }, tiltLayout).ok).toBe(false);
+    expect(matchesLayout({ c: 'pitch', k: 'move', d: [0, 0.4] }, tiltLayout).ok).toBe(false);
+  });
+
   it('refuse un composant absent de la manette', () => {
     expect(matchesLayout({ c: 'fire', k: 'down' }, layout)).toMatchObject({
       ok: false,
@@ -198,7 +230,24 @@ describe('matchesLayout', () => {
   });
 
   it('refuse une entrée sur un composant d’affichage', () => {
-    expect(matchesLayout({ c: 'hand', k: 'down' }, layout).ok).toBe(false);
+    expect(matchesLayout({ c: 'title', k: 'down' }, layout).ok).toBe(false);
+    expect(matchesLayout({ c: 'me', k: 'down' }, layout).ok).toBe(false);
+  });
+
+  it('refuse une entrée sur un composant grisé, et l’accepte à nouveau ensuite', () => {
+    const disabled = withComponentState(layout, 'jump', 'disabled')!;
+    expect(matchesLayout({ c: 'jump', k: 'down' }, disabled)).toEqual({
+      ok: false,
+      message: 'jump est grisé.',
+    });
+    const back = withComponentState(disabled, 'jump', 'normal')!;
+    expect(matchesLayout({ c: 'jump', k: 'down' }, back)).toEqual({ ok: true });
+    const highlighted = withComponentState(layout, 'jump', 'highlighted')!;
+    expect(matchesLayout({ c: 'jump', k: 'down' }, highlighted)).toEqual({ ok: true });
+  });
+
+  it('withComponentState rend null pour un composant absent', () => {
+    expect(withComponentState(layout, 'ghost', 'disabled')).toBeNull();
   });
 });
 
@@ -207,6 +256,11 @@ describe('matchesPrivateValue', () => {
     expect(matchesPrivateValue('title', 'Manche 2', layout)).toEqual({ ok: true });
     expect(matchesPrivateValue('info', 'À toi de jouer', layout)).toEqual({ ok: true });
     expect(matchesPrivateValue('hand', [{ id: 'c-1', text: 'As' }], layout)).toEqual({ ok: true });
+    const hand = [
+      { id: 'c-1', text: 'As de cœur', image: 'cards/heart-ace' },
+      { id: 'c-2', faceDown: true },
+    ];
+    expect(matchesPrivateValue('hand', hand, layout)).toEqual({ ok: true });
   });
 
   it.each([
@@ -225,7 +279,10 @@ describe('matchesPrivateValue', () => {
         { id: 'c', text: 'Roi' },
       ],
     ],
+    ['carte de face sans texte', 'hand', [{ id: 'c', image: 'cards/heart-ace' }]],
+    ['carte à l’image mal nommée', 'hand', [{ id: 'c', text: 'As', image: '../secret' }]],
     ['composant d’entrée', 'jump', 'texte'],
+    ['avatar', 'me', 'texte'],
     ['composant absent', 'score', 'texte'],
   ])('refuse une valeur %s', (_, componentId, value) => {
     expect(matchesPrivateValue(componentId, value, layout).ok).toBe(false);

@@ -1,6 +1,7 @@
 import { componentSchema, layoutSchema, matchesPrivateValue } from '@capslock/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  avatar,
   button,
   cards,
   choice,
@@ -39,6 +40,7 @@ const built = {
   label: label({ id: 'title', label: name, text: { fr: 'Salut', en: 'Hi' } }),
   status: status({ id: 'info', label: name }),
   cards: cards({ id: 'hand', label: name }),
+  avatar: avatar({ id: 'me', label: name }),
 };
 
 describe("fonctions d'aide des composants", () => {
@@ -53,6 +55,8 @@ describe("fonctions d'aide des composants", () => {
   it('applique les valeurs par défaut', () => {
     expect(dpad({ id: 'move', label: name }).axes).toBe('both');
     expect(text({ id: 'answer', label: name }).maxLength).toBe(100);
+    expect(tilt({ id: 'steer', label: name }).axes).toBe('both');
+    expect(cards({ id: 'hand', label: name }).spread).toBe('hand');
   });
 
   it('refuse un composant invalide avec un message lisible', () => {

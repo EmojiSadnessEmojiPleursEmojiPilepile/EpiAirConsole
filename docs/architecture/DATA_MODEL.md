@@ -54,7 +54,8 @@ erDiagram
 | `sessionToken` | string | Secret pour la reconnexion (jamais envoyé aux autres joueurs). |
 | `nickname` | string | Pseudo filtré, 2 à 16 caractères **(proposé)**. |
 | `avatar` | AvatarRef | Avatar choisi (identifiant d'un avatar fourni, ou dessin). |
-| `color` | PlayerColor | Couleur + forme du joueur (jamais la couleur seule). |
+| `color` | number | Couleur du joueur, de 0 à 7. Deux joueurs du salon n'ont jamais la même. |
+| `shape` | number | Forme du joueur, de 0 à 9. Deux joueurs du salon n'ont jamais la même. L'interface montre toujours la forme avec la couleur. |
 | `accountId` | string \| null | Lien vers un compte, si connecté. |
 | `status` | `'connected' \| 'disconnected'` | État de la connexion. |
 | `disconnectedAt` | number \| null | Début du délai de grâce. |

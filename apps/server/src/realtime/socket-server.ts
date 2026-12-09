@@ -297,6 +297,9 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     'game:set-controller': (socket, payload, reply) =>
       answer(reply, matches.setController(roomOf(socket), payload)),
 
+    'game:component-state': (socket, payload, reply) =>
+      answer(reply, matches.setComponentState(roomOf(socket), payload)),
+
     'game:turn': (socket, payload, reply) =>
       answer(reply, matches.setTurn(roomOf(socket), payload.playerId)),
 

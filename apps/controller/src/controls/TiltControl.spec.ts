@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SIMULATED } from '../device/simulated';
 import TiltControl from './TiltControl.vue';
 
-function setup() {
+function setup(axes: 'both' | 'horizontal' | 'vertical' = 'both') {
   const wrapper = mount(TiltControl, {
     props: {
-      component: { id: 'lean', kind: 'tilt', label: { fr: 'Pencher', en: 'Lean' } },
+      component: { id: 'lean', kind: 'tilt', axes, label: { fr: 'Pencher', en: 'Lean' } },
     },
   });
   const button = (name: string) =>
@@ -49,6 +49,27 @@ describe('inclinaison', () => {
       ['move', [0, 1]],
       ['move', [0, 0]],
     ]);
+  });
+
+  it('avec axes horizontal, garde les seuls boutons gauche et droite', async () => {
+    vi.stubGlobal('DeviceOrientationEvent', undefined);
+    const { wrapper, button } = setup('horizontal');
+    expect(wrapper.findAll('button').map((item) => item.attributes('aria-label'))).toEqual([
+      'Pencher à gauche',
+      'Pencher à droite',
+    ]);
+    await button('Pencher à gauche')!.trigger('pointerdown');
+    expect(wrapper.emitted('input')).toEqual([['move', [0, -1]]]);
+  });
+
+  it('avec axes vertical, n’envoie que l’avant et l’arrière du capteur', async () => {
+    const { wrapper } = setup('vertical');
+    tilt(0, 0);
+    tilt(-30, 30);
+    const moves = wrapper.emitted('input') ?? [];
+    expect(moves.length).toBeGreaterThan(0);
+    for (const [, [, side]] of moves as [string, [number, number]][]) expect(side).toBe(0);
+    wrapper.unmount();
   });
 
   it('se joue avec les flèches du clavier', async () => {
@@ -113,6 +134,7 @@ describe('inclinaison', () => {
         component: {
           id: 'lean',
           kind: 'tilt',
+          axes: 'both',
           label: { fr: 'Pencher', en: 'Lean' },
         },
       },

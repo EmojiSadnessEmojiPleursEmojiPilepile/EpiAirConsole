@@ -35,7 +35,7 @@ const status = computed(() => {
     <h1>{{ t.lobby.title }}</h1>
 
     <div v-if="me" class="panel me">
-      <PlayerAvatar :color="me.color" />
+      <PlayerAvatar :color="me.color" :shape="me.shape" />
       <p class="me-name">{{ me.nickname }}</p>
     </div>
     <template v-if="playerId !== null && playerId === hostPlayerId">
@@ -48,7 +48,7 @@ const status = computed(() => {
       <h2 id="players-title">{{ t.lobby.players(players.length) }}</h2>
       <ul class="players">
         <li v-for="player in players" :key="player.playerId" class="player">
-          <PlayerAvatar :color="player.color" />
+          <PlayerAvatar :color="player.color" :shape="player.shape" />
           <span>
             {{ player.nickname }}
             <span v-if="tags(player).length" class="muted">({{ tags(player).join(', ') }})</span>

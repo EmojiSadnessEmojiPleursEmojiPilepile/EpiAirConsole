@@ -2,6 +2,7 @@ import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto
 import {
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
+  PLAYER_SHAPE_COUNT,
   ROOM_CODE_LENGTH,
   type AccessibilityOptions,
   type Layout,
@@ -36,6 +37,7 @@ export interface PlayerSession {
   nickname: string;
   avatar: PublicPlayer['avatar'];
   color: number;
+  shape: number;
   status: 'connected' | 'disconnected';
   joinOrder: number;
   simulated: boolean;
@@ -158,7 +160,8 @@ export class RoomManager {
       sessionToken: newToken(),
       nickname: request.nickname,
       avatar: request.avatar,
-      color: this.freeColor(room),
+      color: free(room, 'color', PLAYER_COLOR_COUNT),
+      shape: free(room, 'shape', PLAYER_SHAPE_COUNT),
       status: 'connected',
       joinOrder: room.nextJoinOrder++,
       simulated: request.simulated,
@@ -354,14 +357,15 @@ export class RoomManager {
     clearTimeout(timer);
     room.timers.delete(key);
   }
+}
 
-  private freeColor(room: Room): number {
-    const used = new Set(room.players.map((player) => player.color));
-    for (let color = 0; color < PLAYER_COLOR_COUNT; color++) {
-      if (!used.has(color)) return color;
-    }
-    return 0;
+// Première couleur ou forme libre : deux joueurs du salon n'ont jamais la même.
+function free(room: Room, key: 'color' | 'shape', count: number): number {
+  const used = new Set(room.players.map((player) => player[key]));
+  for (let index = 0; index < count; index++) {
+    if (!used.has(index)) return index;
   }
+  return 0;
 }
 
 export function toPublic(player: PlayerSession): PublicPlayer {
@@ -370,6 +374,7 @@ export function toPublic(player: PlayerSession): PublicPlayer {
     nickname: player.nickname,
     avatar: player.avatar,
     color: player.color,
+    shape: player.shape,
     status: player.status,
     simulated: player.simulated,
   };

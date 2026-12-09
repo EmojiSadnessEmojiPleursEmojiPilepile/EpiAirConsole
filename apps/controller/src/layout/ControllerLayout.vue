@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import type { ClientPayload, Component, Layout, Orientation } from '@capslock/protocol';
-import { computed } from 'vue';
+import type {
+  ClientPayload,
+  Component,
+  Layout,
+  Orientation,
+  PublicPlayer,
+} from '@capslock/protocol';
+import { playerColor } from '@capslock/ui';
+import { computed, provide } from 'vue';
+import AvatarControl from '../controls/AvatarControl.vue';
 import ButtonControl from '../controls/ButtonControl.vue';
 import CardsControl from '../controls/CardsControl.vue';
 import ChoiceControl from '../controls/ChoiceControl.vue';
@@ -14,6 +22,7 @@ import TiltControl from '../controls/TiltControl.vue';
 import TouchpadControl from '../controls/TouchpadControl.vue';
 import { t } from '../i18n/fr';
 import { gridArea, placeComponents } from './placement';
+import { PLAYERS } from './players';
 
 type InputKind = ClientPayload<'controller:input'>['k'];
 
@@ -23,8 +32,10 @@ const props = withDefaults(
     privateValues: Record<string, unknown>;
     // Orientation du téléphone ; le jeu peut en imposer une autre.
     screen?: Orientation;
+    players?: PublicPlayer[];
+    playerId?: string | null;
   }>(),
-  { screen: 'portrait' },
+  { screen: 'portrait', players: () => [], playerId: null },
 );
 const emit = defineEmits<{ input: [component: string, kind: InputKind, data?: unknown] }>();
 
@@ -40,7 +51,26 @@ const CONTROLS: Partial<Record<Component['kind'], object>> = {
   label: LabelControl,
   status: StatusControl,
   cards: CardsControl,
+  avatar: AvatarControl,
 };
+
+provide(
+  PLAYERS,
+  computed(() => ({ players: props.players, playerId: props.playerId })),
+);
+
+const ownColor = computed(
+  () => props.players.find((player) => player.playerId === props.playerId)?.color ?? 0,
+);
+
+function cellStyle(component: Component, rect: Parameters<typeof gridArea>[0]) {
+  return { gridArea: gridArea(rect), '--accent': playerColor(component.accent ?? ownColor.value) };
+}
+
+// Le serveur refuse aussi ces entrées : la manette ne les envoie pas.
+function onInput(component: Component, kind: InputKind, data?: unknown): void {
+  if (component.state !== 'disabled') emit('input', component.id, kind, data);
+}
 
 const placement = computed(() => placeComponents(props.layout, props.screen));
 const gridStyle = computed(() => ({
@@ -61,15 +91,21 @@ const gridStyle = computed(() => ({
       v-for="{ component, rect } in placement.items"
       :key="component.id"
       class="cell"
-      :style="{ gridArea: gridArea(rect) }"
+      :class="component.state ? `state-${component.state}` : undefined"
+      :style="cellStyle(component, rect)"
     >
+      <p v-if="component.state === 'disabled'" class="visually-hidden">{{ t.layout.disabled }}</p>
+      <p v-else-if="component.state === 'highlighted'" class="visually-hidden">
+        {{ t.layout.highlighted }}
+      </p>
       <component
         :is="CONTROLS[component.kind]"
         v-if="CONTROLS[component.kind]"
         :component="component"
         :value="privateValues[component.id]"
         :data-component="component.id"
-        @input="(kind: InputKind, data?: unknown) => emit('input', component.id, kind, data)"
+        :aria-disabled="component.state === 'disabled' || undefined"
+        @input="(kind: InputKind, data?: unknown) => onInput(component, kind, data)"
       />
       <p v-else class="panel muted" :data-component="component.id">
         {{ t.controls.unavailable(component.kind) }}
@@ -98,5 +134,19 @@ const gridStyle = computed(() => ({
   gap: 0.75rem;
   min-width: 44px;
   min-height: 44px;
+  border-radius: var(--radius);
+}
+/* Grisé : estompé, rayé et sans toucher. L'état ne repose jamais sur la couleur seule. */
+.state-disabled {
+  opacity: 0.45;
+  filter: grayscale(1);
+  pointer-events: none;
+  outline: 3px dashed var(--outline);
+  outline-offset: 2px;
+}
+/* Mis en avant : double contour épais dans la couleur d'accent. */
+.state-highlighted {
+  outline: 6px double var(--accent);
+  outline-offset: 4px;
 }
 </style>
