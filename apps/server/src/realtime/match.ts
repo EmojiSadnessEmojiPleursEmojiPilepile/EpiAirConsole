@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ClientPayload } from '@capslock/protocol';
+import { withComponentState, type ClientPayload } from '@capslock/protocol';
 import type { GameCatalog } from './games.ts';
 import type { Notify, Result, Room, RoomManager } from './rooms.ts';
 
@@ -59,6 +59,29 @@ export class MatchManager {
       room.layouts.set(playerId, payload.layout);
       this.notify(room, { to: 'player', playerId }, 'controller:layout', {
         layout: payload.layout,
+      });
+    }
+    return done;
+  }
+
+  // L'état est gardé dans la disposition : une manette qui revient le retrouve.
+  setComponentState(room: Room, payload: ClientPayload<'game:component-state'>): Result<null> {
+    if (room.state !== 'in-game') return fail('invalid-state', 'Aucune partie en cours.');
+    const { component, state } = payload;
+    const targets = payload.target === 'all' ? [...room.layouts.keys()] : payload.target;
+    const updated = targets.map((playerId) => {
+      const layout = room.layouts.get(playerId);
+      return [playerId, layout && withComponentState(layout, component, state)] as const;
+    });
+    const missing = updated.find(([, layout]) => !layout);
+    if (missing || updated.length === 0) {
+      return fail('invalid-state', `Composant absent de la manette : ${component}.`);
+    }
+    for (const [playerId, layout] of updated) {
+      room.layouts.set(playerId, layout!);
+      this.notify(room, { to: 'player', playerId }, 'controller:component-state', {
+        component,
+        state,
       });
     }
     return done;
