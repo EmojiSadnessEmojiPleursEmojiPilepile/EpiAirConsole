@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toGameIndex } from '@capslock/protocol';
 import { WebSocket, WebSocketServer } from 'ws';
+import { connectDatabase, syncGameAchievements } from './db/index.ts';
 import { loadGames } from './realtime/games.ts';
 import { attachRealtime } from './realtime/socket-server.ts';
 import { createStaticHandler } from './static-files.ts';
@@ -40,6 +41,10 @@ const fromHere = (path: string): string => fileURLToPath(new URL(path, import.me
 const GAMES_DIR = resolve(fromHere('../../..'), process.env.GAMES_DIR ?? 'games');
 const games = await loadGames(GAMES_DIR);
 console.info(`Jeux chargés : ${games.size}`);
+const database = await connectDatabase({ databaseUrl: process.env.DATABASE_URL });
+if (database) {
+  await syncGameAchievements(database.prisma, games);
+}
 const gameIndex = toGameIndex(games.values());
 const httpServer = createServer(
   createStaticHandler(
@@ -53,6 +58,7 @@ const httpServer = createServer(
       games: GAMES_DIR,
     },
     () => gameIndex,
+    () => ({ status: 'ok', database: database ? 'up' : 'unavailable' }),
   ),
 );
 
@@ -154,3 +160,11 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   console.info(`Lobby démarré sur le port ${PORT}`);
   for (const ip of lanIPs()) console.info(`  → http://${ip}:${PORT}`);
 });
+
+async function shutdown(): Promise<void> {
+  await database?.close().catch(() => undefined);
+  process.exit(0);
+}
+
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());
