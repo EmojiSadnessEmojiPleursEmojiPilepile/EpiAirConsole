@@ -35,12 +35,21 @@ export const fr = {
       portrait: 'Tourne ton téléphone en mode portrait.',
       landscape: 'Tourne ton téléphone en mode paysage.',
     },
+    // Annoncés au lecteur d'écran avant le composant.
+    disabled: 'Indisponible pour le moment.',
+    highlighted: 'Mis en avant.',
   },
   controls: {
     directions: { up: 'Haut', down: 'Bas', left: 'Gauche', right: 'Droite' },
     choiceSubmit: 'Valider',
     textSubmit: 'Envoyer',
     noCards: 'Aucune carte.',
+    cards: {
+      hint: 'Touche une carte pour la choisir, puis touche-la encore pour la jouer.',
+      selected: 'Carte choisie. Touche-la encore pour la jouer.',
+      faceDown: 'Carte face cachée',
+    },
+    avatar: { absent: 'Joueur absent' },
     swipe: {
       up: 'Glisser vers le haut',
       down: 'Glisser vers le bas',

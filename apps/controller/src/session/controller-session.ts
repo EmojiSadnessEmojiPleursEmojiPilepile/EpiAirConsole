@@ -8,6 +8,7 @@ import {
   PROTOCOL_VERSION,
   ackSchema,
   parseServerMessage,
+  withComponentState,
   responses,
   type ClientPayload,
   type Layout,
@@ -295,6 +296,12 @@ export function createControllerSession({
           ...privateValues.value,
           [message.payload.component]: message.payload.value,
         };
+        break;
+      case 'controller:component-state':
+        if (layout.value) {
+          const { component, state } = message.payload;
+          layout.value = withComponentState(layout.value, component, state) ?? layout.value;
+        }
         break;
       case 'controller:haptics':
         onHaptics?.(message.payload.pattern);

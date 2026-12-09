@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from '@capslock/protocol';
-import { inject, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { SIMULATED } from '../device/simulated';
 import { localized, t } from '../i18n/fr';
 import { JOYSTICK_THRESHOLD, createContinuousSender, type Vector } from './continuous-sender';
@@ -14,10 +14,16 @@ import {
   type TiltSupport,
 } from './tilt';
 
-defineProps<{ component: Extract<Component, { kind: 'tilt' }> }>();
+const props = defineProps<{ component: Extract<Component, { kind: 'tilt' }> }>();
 const emit = defineEmits<{ input: [kind: 'move', tilt: Vector] }>();
 
-const DIRECTIONS: Direction[] = ['up', 'left', 'right', 'down'];
+const AXIS_DIRECTIONS: Record<'horizontal' | 'vertical' | 'both', Direction[]> = {
+  horizontal: ['left', 'right'],
+  vertical: ['up', 'down'],
+  both: ['up', 'left', 'right', 'down'],
+};
+const axes = computed(() => props.component.axes ?? 'both');
+const directions = computed(() => AXIS_DIRECTIONS[axes.value]);
 const id = useId();
 // Dans le simulateur, des curseurs remplacent le capteur (ADR-0020).
 const simulated = inject(SIMULATED, false);
@@ -32,9 +38,16 @@ const held = new Set<Direction>();
 let neutral: Vector | null = null;
 let listening = false;
 
+// [avant/arrière, gauche/droite] : l'axe que le jeu n'a pas demandé reste à 0.
+function onAxes([forward, side]: Vector): Vector {
+  if (axes.value === 'horizontal') return [0, side];
+  if (axes.value === 'vertical') return [forward, 0];
+  return [forward, side];
+}
+
 function send(value: Vector): void {
-  tilt.value = value;
-  sender.update(value);
+  tilt.value = onAxes(value);
+  sender.update(tilt.value);
 }
 
 function onOrientation(event: DeviceOrientationEvent): void {
@@ -115,7 +128,7 @@ onBeforeUnmount(() => {
     </div>
     <fieldset v-else-if="support === 'sliders'" class="sliders">
       <legend>{{ t.controls.tilt.sliders }}</legend>
-      <label :for="`${id}-forward`" class="slider">
+      <label v-if="axes !== 'horizontal'" :for="`${id}-forward`" class="slider">
         {{ t.controls.tilt.forwardBack }}
         <input
           :id="`${id}-forward`"
@@ -127,7 +140,7 @@ onBeforeUnmount(() => {
           @input="slide(0, $event)"
         />
       </label>
-      <label :for="`${id}-side`" class="slider">
+      <label v-if="axes !== 'vertical'" :for="`${id}-side`" class="slider">
         {{ t.controls.tilt.leftRight }}
         <input
           :id="`${id}-side`"
@@ -149,7 +162,7 @@ onBeforeUnmount(() => {
         <div class="bubble" :style="{ '--x': tilt[1], '--y': tilt[0] }"></div>
       </div>
       <PressButton
-        v-for="direction in DIRECTIONS"
+        v-for="direction in directions"
         :key="direction"
         class="edge"
         :class="`edge-${direction}`"
@@ -226,7 +239,7 @@ onBeforeUnmount(() => {
   width: var(--bubble);
   height: var(--bubble);
   border-radius: 50%;
-  background: var(--action-main);
+  background: var(--accent, var(--action-main));
   transform: translate(calc(var(--x) * 150%), calc(var(--y) * 150%));
 }
 .edge {
