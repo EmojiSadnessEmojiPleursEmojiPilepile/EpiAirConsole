@@ -6,7 +6,7 @@ import { giveBox } from './test-box';
 function setup() {
   const wrapper = mount(JoystickControl, {
     props: {
-      component: { id: 'aim', kind: 'joystick', area: 'center', label: { fr: 'Viser', en: 'Aim' } },
+      component: { id: 'aim', kind: 'joystick', label: { fr: 'Viser', en: 'Aim' } },
     },
   });
   const base = wrapper.get('[data-testid="joystick-base"]');

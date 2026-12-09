@@ -5,7 +5,6 @@ import CardsControl from './CardsControl.vue';
 const component = {
   id: 'hand',
   kind: 'cards',
-  area: 'bottom',
   label: { fr: 'Ta main', en: 'Your hand' },
 } as const;
 

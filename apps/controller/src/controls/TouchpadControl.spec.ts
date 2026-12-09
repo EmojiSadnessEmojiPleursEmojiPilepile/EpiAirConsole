@@ -6,7 +6,7 @@ import { giveBox } from './test-box';
 function setup() {
   const wrapper = mount(TouchpadControl, {
     props: {
-      component: { id: 'pad', kind: 'touchpad', area: 'center', label: { fr: 'Pavé', en: 'Pad' } },
+      component: { id: 'pad', kind: 'touchpad', label: { fr: 'Pavé', en: 'Pad' } },
     },
   });
   const area = wrapper.get('[data-testid="touchpad-area"]');
