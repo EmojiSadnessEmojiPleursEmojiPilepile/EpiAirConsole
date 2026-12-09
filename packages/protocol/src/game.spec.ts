@@ -19,6 +19,8 @@ const player = {
   nickname: 'Zoé',
   avatar: { type: 'preset', id: 'robot-01' },
   color: 0,
+
+  shape: 0,
   status: 'connected',
   simulated: false,
 };
@@ -109,6 +111,10 @@ describe('événements du jeu', () => {
 describe('requêtes du jeu', () => {
   checkFixtures(gameRequests, {
     'controller:set': { valid: { target: ['p1'], layout }, invalid: { target: 'p1', layout } },
+    'controller:state': {
+      valid: { target: 'all', component: 'jump', state: 'disabled' },
+      invalid: { target: 'all', component: 'jump' },
+    },
     'match:end': {
       valid: { results: [{ playerId: 'p1', score: 3, rank: 1 }] },
       invalid: { results: [{ playerId: 'p1', score: 1.5, rank: 1 }] },
@@ -121,6 +127,7 @@ describe('requêtes du jeu', () => {
 
   checkFixtures(gameRequestResponses, {
     'controller:set': { valid: {}, invalid: null },
+    'controller:state': { valid: {}, invalid: null },
     'match:end': { valid: {}, invalid: 'ok' },
     'achievement:unlock': { valid: {}, invalid: 0 },
   });
