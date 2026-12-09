@@ -2,6 +2,7 @@
 import type { Component } from '@capslock/protocol';
 import { onBeforeUnmount, ref } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { color, srcset } from '../skin';
 import { JOYSTICK_THRESHOLD, createContinuousSender, type Vector } from './continuous-sender';
 import { ARROW_POINTS, KEY_DIRECTIONS, vectorOf, type Direction } from './directions';
 import PressButton from './PressButton.vue';
@@ -102,7 +103,13 @@ onBeforeUnmount(() => sender.reset());
       @pointercancel="onPointerEnd"
       @lostpointercapture="onPointerEnd"
     >
-      <div class="knob" :style="{ '--x': knob[0], '--y': knob[1] }"></div>
+      <img class="layer" alt="" :srcset="srcset('joystick/base')" />
+      <img
+        class="layer knob"
+        alt=""
+        :srcset="srcset(`joystick/stick-${color(component.accent ?? 0)}`)"
+        :style="{ '--x': knob[0], '--y': knob[1] }"
+      />
       <PressButton
         v-for="direction in DIRECTIONS"
         :key="direction"
@@ -125,58 +132,54 @@ onBeforeUnmount(() => sender.reset());
 
 <style scoped>
 .joystick-control {
-  --base: clamp(10rem, 42vmin, 14rem);
-  --knob: calc(var(--base) * 0.36);
+  --base: clamp(10rem, 42vmin, 15rem);
   display: flex;
   justify-content: center;
 }
+/* Socle et manche au même cadrage. La vue est penchée : la course verticale vaut 93 %. */
 .base {
   position: relative;
   width: var(--base);
   height: var(--base);
-  border: 3px solid var(--outline);
-  border-radius: 50%;
-  background: var(--surface-panel);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
-.knob {
+.layer {
   position: absolute;
-  top: calc(50% - var(--knob) / 2);
-  left: calc(50% - var(--knob) / 2);
-  width: var(--knob);
-  height: var(--knob);
-  border: 3px solid var(--outline);
-  border-radius: 50%;
-  background: var(--action-main);
-  transform: translate(
-    calc(var(--x) * (var(--base) - var(--knob)) / 2),
-    calc(var(--y) * (var(--base) - var(--knob)) / 2)
-  );
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
+.knob {
+  transform: translate(
+    calc(var(--x) * var(--base) * 0.17),
+    calc(var(--y) * var(--base) * 0.17 * 0.93)
+  );
+}
+/* Boutons du bord : verre sombre, flèche claire, sans couvrir le manche. */
 .edge {
   position: absolute;
   display: grid;
   place-items: center;
-  padding: 0;
-  background: var(--surface-panel);
+  background: var(--surface-glass);
+  border-radius: 50%;
 }
 .edge-up {
-  top: -2px;
+  top: 0;
   left: calc(50% - var(--touch-target-min) / 2);
 }
 .edge-down {
-  bottom: -2px;
+  bottom: 0;
   left: calc(50% - var(--touch-target-min) / 2);
 }
 .edge-left {
-  left: -2px;
+  left: 0;
   top: calc(50% - var(--touch-target-min) / 2);
 }
 .edge-right {
-  right: -2px;
+  right: 0;
   top: calc(50% - var(--touch-target-min) / 2);
 }
 svg {

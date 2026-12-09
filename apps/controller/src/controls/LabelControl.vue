@@ -14,7 +14,7 @@ const text = computed(() => {
 </script>
 
 <template>
-  <section class="label-control" :aria-label="localized(component.label)">
+  <section class="label-control panel" :aria-label="localized(component.label)">
     <p>{{ text }}</p>
   </section>
 </template>
