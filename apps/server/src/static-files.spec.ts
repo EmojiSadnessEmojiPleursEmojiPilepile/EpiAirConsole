@@ -38,7 +38,13 @@ beforeAll(async () => {
     bank: join(root, 'bank'),
   };
   const index = [{ id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } }];
-  server = createServer(createStaticHandler(roots, () => index));
+  server = createServer(
+    createStaticHandler(
+      roots,
+      () => index,
+      () => ({ status: 'ok', database: 'unavailable' }),
+    ),
+  );
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -160,5 +166,14 @@ describe('manette', () => {
 
   it('refuse une adresse hors du dossier de la manette', async () => {
     expect((await fetch(`${base}/controller/..%2fsecret.txt`)).status).toBe(404);
+  });
+});
+
+describe('santé du serveur', () => {
+  it('sert /health en JSON', async () => {
+    const res = await fetch(`${base}/health`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(await res.json()).toEqual({ status: 'ok', database: 'unavailable' });
   });
 });

@@ -101,6 +101,7 @@ export interface RealtimeOptions {
   timings?: Partial<RoomTimings>;
   flood?: Partial<FloodLimits>;
   games?: GameCatalog;
+  resolveAccountId?: (cookieHeader: string | undefined) => Promise<string | null>;
 }
 
 export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions = {}): Server {
@@ -225,15 +226,28 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       if (joinFailures.isBlocked(ip)) {
         return reply.error('rate-limited', 'Trop de codes faux. Réessaie dans une minute.');
       }
-      const result = rooms.join(payload.code, payload);
-      if (!result.ok) {
-        if (result.error.code === 'room-not-found') joinFailures.hit(ip);
-        return reply.error(result.error.code, result.error.message);
+      const finishJoin = (accountId: string | null) => {
+        if (dataOf(socket).code !== undefined) {
+          return reply.error('invalid-state', 'Tu as déjà rejoint un salon.');
+        }
+        const result = rooms.join(payload.code, { ...payload, accountId });
+        if (!result.ok) {
+          if (result.error.code === 'room-not-found') joinFailures.hit(ip);
+          return reply.error(result.error.code, result.error.message);
+        }
+        const { room, player } = result.value;
+        attach(socket, room, player.playerId);
+        reply.ok(sessionReply(room, player));
+        rooms.announceJoin(result.value);
+      };
+      if (!payload.simulated && options.resolveAccountId) {
+        void options
+          .resolveAccountId(socket.handshake.headers.cookie)
+          .catch(() => null)
+          .then(finishJoin);
+        return;
       }
-      const { room, player } = result.value;
-      attach(socket, room, player.playerId);
-      reply.ok(sessionReply(room, player));
-      rooms.announceJoin(result.value);
+      finishJoin(null);
     },
 
     'room:resume': (socket, payload, reply) => {

@@ -60,13 +60,18 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
    ```
 
 ## Lancement
-1. Lance la console, la manette et le serveur :
+1. *(Facultatif — comptes uniquement)* Si tu veux activer la base de données PostgreSQL en local, lance le conteneur puis applique les migrations (le mode invité fonctionne sans base de données) :
+   ```bash
+   docker compose up -d --wait postgres
+   npm run db:deploy -w @capslock/server
+   ```
+2. Lance la console, la manette et le serveur :
    ```bash
    npm run dev
    ```
-2. Ouvre l'adresse de la console. Le terminal affiche cette adresse.
-3. Pour rejoindre le salon sans téléphone, coche « Mode développeur » dans les réglages de la console. Puis clique sur « Ajouter une manette ».
-4. Pour jouer avec un smartphone, scanne le QR code de la console. Le téléphone doit être sur le même réseau.
+3. Ouvre l'adresse de la console. Le terminal affiche cette adresse.
+4. Pour rejoindre le salon sans téléphone, coche « Mode développeur » dans les réglages de la console. Puis clique sur « Ajouter une manette ».
+5. Pour jouer avec un smartphone, scanne le QR code de la console. Le téléphone doit être sur le même réseau.
 
 ## Tests
 - `npm test` lance les tests unitaires et fonctionnels (Vitest).

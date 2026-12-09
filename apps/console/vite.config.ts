@@ -27,7 +27,9 @@ export default defineConfig(({ mode }) => {
         },
         // La manette a son propre serveur Vite ; ws relaie aussi son rechargement à chaud.
         '/controller': { target: 'http://127.0.0.1:5174', ws: true },
-        // Le serveur sert le SDK et les jeux, comme en production.
+        // Le serveur sert le SDK, les jeux et l'API, comme en production.
+        '/api': { target: env.VITE_SERVER_URL || 'http://127.0.0.1:8080', xfwd: true },
+        '/health': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/sdk': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/games': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
         '/assets/bank': env.VITE_SERVER_URL || 'http://127.0.0.1:8080',
