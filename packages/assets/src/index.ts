@@ -1,4 +1,3 @@
-import { PLAYER_COLOR_COUNT, PLAYER_SHAPE_COUNT } from '@capslock/protocol';
 import bank from '../assets.json' with { type: 'json' };
 
 export type PlayerColorName = (typeof bank.colors)[number];
@@ -24,14 +23,11 @@ export function shapeName(shape: number): string {
 }
 
 // Couleur du texte posé sur une touche : contraste mesuré d'au moins 4,5:1.
+// assets.json donne une valeur pour chaque couleur ; bank.spec.ts le vérifie.
 export function keyText(color: number): KeyText {
-  return (bank.key.text as Record<string, KeyText>)[colorName(color)] ?? 'abyss';
+  return (bank.key.text as Record<string, KeyText>)[colorName(color)]!;
 }
 
 export function keyContrast(color: number): number {
-  return (bank.key.contrast as Record<string, number>)[colorName(color)] ?? 0;
-}
-
-if (COLOR_NAMES.length !== PLAYER_COLOR_COUNT || SHAPE_NAMES.length !== PLAYER_SHAPE_COUNT) {
-  throw new Error('La banque doit avoir une image par couleur et par forme de joueur.');
+  return (bank.key.contrast as Record<string, number>)[colorName(color)]!;
 }
