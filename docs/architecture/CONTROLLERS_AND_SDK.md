@@ -389,6 +389,35 @@ Règles :
 - Un asset décoratif a un texte alternatif vide (`alt=""`).
 - La banque envoie l'en-tête `Access-Control-Allow-Origin: *`. Un jeu sans `allow-same-origin` peut donc dessiner ses images dans un canvas ou en WebGL.
 
+### 10.1 Adresses et identifiants
+- Chaque image existe en WebP `@1x`, `@2x` et `@3x`. Les collages du fond existent en `@1x` et `@2x`.
+- L'adresse d'une image est `/assets/bank/<id>@<densité>x.webp`, par exemple `/assets/bank/avatar/star-red@2x.webp`.
+- `sdk.assets.url(id, densité)` donne une adresse ; `sdk.assets.srcset(id)` donne la valeur de `srcset`. Le SDK manette exporte `assetUrl` et `assetSrcset`.
+- Le serveur sert la banque avec la console. En développement, les serveurs Vite relaient `/assets/bank` vers le serveur, comme `/sdk` et `/games`.
+- `assets.json` liste chaque identifiant et ses densités. Il donne aussi les noms des 8 couleurs et des 10 formes, le découpage des touches et la couleur de leur texte.
+
+### 10.2 Rendus de la manette
+Les couleurs suivent l'index `color` du joueur : `red`, `amber`, `yellow`, `green`, `blue`, `violet`, `pink`, `silver`. Les formes suivent l'index `shape` : `square`, `circle`, `triangle`, `ampersand`, `cross`, `heart`, `star`, `question`, `pentagon`, `at`.
+
+| Identifiant | Rendu |
+|---|---|
+| `key/rest-<couleur>`, `key/pressed-<couleur>` | Touche au repos et enfoncée, découpée en 9 zones |
+| `key/touchpad-<couleur>`, `key/drawing-<couleur>` | Cadre de la zone tactile et de la zone de dessin |
+| `avatar/<forme>-<couleur>` | Avatar d'un joueur |
+| `card/face-<couleur>`, `card/back-<couleur>`, `card/back-rainbow` | Face et dos des cartes |
+| `dpad/base-<axes>`, `dpad/<direction>-<rest|pressed>-<couleur>` | Socle de la croix et chaque flèche |
+| `joystick/base`, `joystick/stick-<couleur>` | Socle et manche du joystick |
+| `choice/empty`, `choice/chosen-<couleur>` | Puce de choix vide et choisie |
+| `tilt/<axes>-<couleur>`, `tilt/bubble-<axes>` | Niveau à bulle et sa bulle |
+| `icon/crown`, `icon/options` | Menu de l'hôte et options |
+| `state/<écran>` | Écrans d'état : `replaced`, `closed`, `reconnecting`, `motion`, `orientation` |
+| `background/tile`, `background/portrait`, `background/landscape` | Fond de la manette |
+
+Règles de la manette :
+- Chaque composant prend le rendu de sa couleur d'accent : au repos, enfoncé, grisé ou mis en avant.
+- Le texte posé sur une touche garde un contraste d'au moins 4,5:1. `assets.json` donne la couleur du texte de chaque touche.
+- Un voile nuit pourpre couvre le collage du fond. Les textes sont posés sur un panneau de verre sombre.
+
 ## 11. Jeux extérieurs
 Un développeur extérieur crée son jeu dans son propre dépôt GitHub ([ADR-0017](../adr/ADR-0017-external-game-import.md)).
 
