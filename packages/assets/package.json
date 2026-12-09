@@ -1,0 +1,17 @@
+{
+  "name": "@capslock/assets",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets.json": "./assets.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@capslock/protocol": "*",
+    "@types/node": "^26.6.11",
+    "typescript": "~6.0.3"
+  }
+}

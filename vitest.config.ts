@@ -14,6 +14,7 @@ export default defineConfig({
         'packages/sdk-screen/src/**': MIN_COVERAGE,
         'packages/protocol/src/**': MIN_COVERAGE,
         'packages/sdk-controller/src/**': MIN_COVERAGE,
+        'packages/assets/src/**': MIN_COVERAGE,
         // index.ts (prototype de chat et démarrage) n'a pas de seuil avant son retrait (#76).
         'apps/server/src/realtime/**': MIN_COVERAGE,
         'apps/console/src/game/**': MIN_COVERAGE,
