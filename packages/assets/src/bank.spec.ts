@@ -1,9 +1,23 @@
 import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ASSET_DENSITIES, PLAYER_COLOR_COUNT, assetIdSchema } from '@capslock/protocol';
+import {
+  ASSET_DENSITIES,
+  PLAYER_COLOR_COUNT,
+  PLAYER_SHAPE_COUNT,
+  assetIdSchema,
+} from '@capslock/protocol';
 import { describe, expect, it } from 'vitest';
-import { ASSETS, COLOR_NAMES, KEY_SLICE, keyContrast, keyText, shapeName } from './index.ts';
+import {
+  ASSETS,
+  COLOR_NAMES,
+  KEY_SLICE,
+  SHAPE_NAMES,
+  colorName,
+  keyContrast,
+  keyText,
+  shapeName,
+} from './index.ts';
 
 const BANK = fileURLToPath(new URL('../bank', import.meta.url));
 
@@ -55,6 +69,26 @@ describe('banque d’assets', () => {
       expect(keyContrast(color)).toBeGreaterThanOrEqual(4.5);
       expect(['abyss', 'bone']).toContain(keyText(color));
     }
+  });
+
+  it('a un nom par couleur et par forme de joueur', () => {
+    expect(COLOR_NAMES).toHaveLength(PLAYER_COLOR_COUNT);
+    expect(SHAPE_NAMES).toHaveLength(PLAYER_SHAPE_COUNT);
+    expect(new Set(COLOR_NAMES).size).toBe(PLAYER_COLOR_COUNT);
+    expect(new Set(SHAPE_NAMES).size).toBe(PLAYER_SHAPE_COUNT);
+  });
+
+  it('donne le nom de la couleur et de la forme d’un index', () => {
+    expect(colorName(1)).toBe(COLOR_NAMES[1]);
+    expect(shapeName(6)).toBe(SHAPE_NAMES[6]);
+  });
+
+  it('prend la première couleur et la première forme pour un index inconnu', () => {
+    expect(colorName(PLAYER_COLOR_COUNT)).toBe(COLOR_NAMES[0]);
+    expect(colorName(-1)).toBe(COLOR_NAMES[0]);
+    expect(shapeName(PLAYER_SHAPE_COUNT)).toBe(SHAPE_NAMES[0]);
+    expect(keyText(PLAYER_COLOR_COUNT)).toBe(keyText(0));
+    expect(keyContrast(PLAYER_COLOR_COUNT)).toBe(keyContrast(0));
   });
 
   it('donne le découpage des touches en pourcentage', () => {
