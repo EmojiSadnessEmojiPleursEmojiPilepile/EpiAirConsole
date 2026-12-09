@@ -8,10 +8,8 @@ const max = { ...player, playerId: 'p2', nickname: 'Max', color: 1 };
 const large = { ...gameState().accessibility.room, textSize: 'large' as const };
 const layout = {
   id: 'main',
-  orientation: 'portrait' as const,
-  components: [
-    { id: 'jump', kind: 'button' as const, area: 'center', label: { fr: 'Sauter', en: 'Jump' } },
-  ],
+  portrait: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button' as const, label: { fr: 'Sauter', en: 'Jump' } }],
 };
 
 let fake: FakeConsole;

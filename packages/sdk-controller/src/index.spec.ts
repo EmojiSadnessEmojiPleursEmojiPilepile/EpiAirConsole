@@ -21,25 +21,24 @@ import {
 const name = { fr: 'Nom', en: 'Name' };
 
 const built = {
-  button: button({ id: 'jump', area: 'right', label: name }),
-  dpad: dpad({ id: 'move', area: 'left', label: name, axes: 'horizontal' }),
-  joystick: joystick({ id: 'aim', area: 'right-bottom', label: name }),
-  touchpad: touchpad({ id: 'pad', area: 'center', label: name }),
-  text: text({ id: 'answer', area: 'top', label: name, maxLength: 20 }),
+  button: button({ id: 'jump', label: name }),
+  dpad: dpad({ id: 'move', label: name, axes: 'horizontal' }),
+  joystick: joystick({ id: 'aim', label: name }),
+  touchpad: touchpad({ id: 'pad', label: name }),
+  text: text({ id: 'answer', label: name, maxLength: 20 }),
   choice: choice({
     id: 'vote',
-    area: 'center',
     label: name,
     choices: [
       { id: 'yes', label: { fr: 'Oui', en: 'Yes' } },
       { id: 'no', label: { fr: 'Non', en: 'No' } },
     ],
   }),
-  drawing: drawing({ id: 'sketch', area: 'center', label: name }),
-  tilt: tilt({ id: 'steer', area: 'center', label: name }),
-  label: label({ id: 'title', area: 'top', label: name, text: { fr: 'Salut', en: 'Hi' } }),
-  status: status({ id: 'info', area: 'bottom', label: name }),
-  cards: cards({ id: 'hand', area: 'bottom', label: name }),
+  drawing: drawing({ id: 'sketch', label: name }),
+  tilt: tilt({ id: 'steer', label: name }),
+  label: label({ id: 'title', label: name, text: { fr: 'Salut', en: 'Hi' } }),
+  status: status({ id: 'info', label: name }),
+  cards: cards({ id: 'hand', label: name }),
 };
 
 describe("fonctions d'aide des composants", () => {
@@ -52,18 +51,15 @@ describe("fonctions d'aide des composants", () => {
   );
 
   it('applique les valeurs par défaut', () => {
-    expect(dpad({ id: 'move', area: 'left', label: name }).axes).toBe('both');
-    expect(text({ id: 'answer', area: 'top', label: name }).maxLength).toBe(100);
+    expect(dpad({ id: 'move', label: name }).axes).toBe('both');
+    expect(text({ id: 'answer', label: name }).maxLength).toBe(100);
   });
 
   it('refuse un composant invalide avec un message lisible', () => {
-    expect(() => button({ id: 'Jump!', area: 'right', label: name })).toThrow(
-      /Composant Jump! invalide/,
-    );
+    expect(() => button({ id: 'Jump!', label: name })).toThrow(/Composant Jump! invalide/);
     expect(() =>
       choice({
         id: 'vote',
-        area: 'center',
         label: name,
         choices: [{ id: 'yes', label: name }],
       }),
@@ -74,8 +70,8 @@ describe("fonctions d'aide des composants", () => {
 describe('dispositions', () => {
   const options = {
     id: 'main',
-    orientation: 'landscape' as const,
     components: [built.dpad, built.button],
+    landscape: { columns: 2, rows: 1, positions: { move: { x: 0, y: 0 }, jump: { x: 1, y: 0 } } },
   };
 
   it('layout rend une disposition valide', () => {
@@ -83,8 +79,26 @@ describe('dispositions', () => {
   });
 
   it('validateLayout accepte une disposition complète', () => {
-    const result = validateLayout({ ...options, components: Object.values(built).slice(0, 10) });
+    const components = Object.values(built).slice(0, 10);
+    const positions = Object.fromEntries(components.map((c, y) => [c.id, { x: 0, y }]));
+    const result = validateLayout({
+      id: 'main',
+      components,
+      portrait: { columns: 1, rows: 10, positions },
+    });
     expect(result).toEqual({ ok: true, layout: expect.objectContaining({ id: 'main' }) });
+  });
+
+  it('validateLayout refuse un composant qui sort de la grille', () => {
+    const result = validateLayout({
+      ...options,
+      landscape: {
+        ...options.landscape,
+        positions: { move: { x: 0, y: 0 }, jump: { x: 2, y: 0 } },
+      },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('jump sort de la grille');
   });
 
   it("validateLayout refuse une valeur qui n'est pas une disposition", () => {
@@ -116,8 +130,8 @@ describe('types des valeurs privées et des vibrations', () => {
     const pattern: HapticsPattern = [100, 50, 100];
     const all = layout({
       id: 'all',
-      orientation: 'portrait',
       components: [built.label, built.cards],
+      portrait: { columns: 1, rows: 2, positions: { title: { x: 0, y: 0 }, hand: { x: 0, y: 1 } } },
     });
 
     for (const { component, value } of messages) {
