@@ -14,6 +14,9 @@ import {
 import AccessibilityButton from './accessibility/AccessibilityButton.vue';
 import AccessibilityMenu from './accessibility/AccessibilityMenu.vue';
 import { applyAccessibility } from './accessibility/accessibility-options';
+import AccountButton from './account/AccountButton.vue';
+import AccountMenu from './account/AccountMenu.vue';
+import { fetchMe, type PublicAccount } from './account/auth-client';
 import ConnectionStatus from './components/ConnectionStatus.vue';
 import HostButton from './host/HostButton.vue';
 import HostMenu from './host/HostMenu.vue';
@@ -71,17 +74,31 @@ const { phase, connected, code, error, notice, players, playerId, hostPlayerId, 
   session;
 const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode } = session;
 
-type Menu = 'accessibility' | 'host';
+type Menu = 'accessibility' | 'host' | 'account';
 const openMenu = ref<Menu | null>(null);
 const menuButton = useTemplateRef<InstanceType<typeof AccessibilityButton>>('menuButton');
 const hostButton = useTemplateRef<InstanceType<typeof HostButton>>('hostButton');
+const accountButton = useTemplateRef<InstanceType<typeof AccountButton>>('accountButton');
+
+const accountsAvailable = ref(false);
+const account = ref<PublicAccount | null>(null);
+
+function onAccountUpdate(next: PublicAccount | null): void {
+  account.value = next;
+  if (next) session.setAccessibility(next.accessibility);
+}
 
 // Le focus revient au bouton qui a ouvert le menu, s'il est encore là.
 async function closeMenu(): Promise<void> {
   const closed = openMenu.value;
   openMenu.value = null;
   await nextTick();
-  const opener = closed === 'host' ? (hostButton.value ?? menuButton.value) : menuButton.value;
+  const opener =
+    closed === 'host'
+      ? (hostButton.value ?? menuButton.value)
+      : closed === 'account'
+        ? (accountButton.value ?? menuButton.value)
+        : menuButton.value;
   (opener?.$el as HTMLElement | undefined)?.focus();
 }
 
@@ -155,6 +172,12 @@ function onOrientationChange(): void {
 
 onMounted(() => {
   session.start();
+  if (!simulated) {
+    void fetchMe().then((state) => {
+      accountsAvailable.value = state.available;
+      account.value = state.account;
+    });
+  }
   document.addEventListener('visibilitychange', onVisibilityChange);
   document.addEventListener('pointerdown', beeper.unlock, { capture: true });
   window.addEventListener('resize', onOrientationChange);
@@ -179,6 +202,13 @@ onUnmounted(() => {
         :aria-expanded="openMenu === 'host'"
         @click="toggleMenu('host')"
       />
+      <AccountButton
+        v-if="!simulated"
+        ref="accountButton"
+        :username="account?.username ?? null"
+        :aria-expanded="openMenu === 'account'"
+        @click="toggleMenu('account')"
+      />
       <AccessibilityButton
         ref="menuButton"
         :aria-expanded="openMenu === 'accessibility'"
@@ -192,6 +222,16 @@ onUnmounted(() => {
         :dev-mode="phase === 'joined' && isHost ? devMode : null"
         @change="session.setAccessibility"
         @dev-mode="setDevMode"
+        @close="closeMenu"
+      />
+    </main>
+
+    <main v-else-if="openMenu === 'account'" class="app-content">
+      <AccountMenu
+        :available="accountsAvailable"
+        :account="account"
+        :accessibility="accessibility"
+        @update:account="onAccountUpdate"
         @close="closeMenu"
       />
     </main>
@@ -247,6 +287,7 @@ onUnmounted(() => {
       <JoinView
         v-else
         :code="code"
+        :default-nickname="account?.username ?? ''"
         :error="error"
         :notice="notice"
         :busy="phase === 'joining'"

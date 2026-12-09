@@ -18,6 +18,7 @@ export default defineConfig({
         // index.ts (prototype de chat et démarrage) n'a pas de seuil avant son retrait (#76).
         'apps/server/src/realtime/**': MIN_COVERAGE,
         'apps/server/src/db/**': MIN_COVERAGE,
+        'apps/server/src/auth/**': MIN_COVERAGE,
         'apps/console/src/game/**': MIN_COVERAGE,
         'apps/controller/src/**': MIN_COVERAGE,
       },

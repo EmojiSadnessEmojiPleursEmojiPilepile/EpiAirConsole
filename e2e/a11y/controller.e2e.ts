@@ -26,6 +26,10 @@ test('les écrans de la manette n’ont aucune erreur d’accessibilité détect
   expect(await violations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Fermer' }).click();
 
+  await page.getByRole('button', { name: 'Compte' }).click();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+
   await page.getByRole('button', { name: "Menu d'hôte" }).click();
   await expect(page.getByLabel(/Jeu de test/)).toBeVisible();
   expect(await violations(page)).toEqual([]);

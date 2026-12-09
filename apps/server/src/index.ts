@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toGameIndex } from '@capslock/protocol';
 import { WebSocket, WebSocketServer } from 'ws';
+import { AuthService, createAuthHandler, readSessionCookie } from './auth/index.ts';
 import { connectDatabase, syncGameAchievements } from './db/index.ts';
 import { loadGames } from './realtime/games.ts';
 import { attachRealtime } from './realtime/socket-server.ts';
@@ -45,22 +46,26 @@ const database = await connectDatabase({ databaseUrl: process.env.DATABASE_URL }
 if (database) {
   await syncGameAchievements(database.prisma, games);
 }
+const authService = database ? new AuthService(database.prisma) : null;
+const handleAuth = createAuthHandler(authService);
 const gameIndex = toGameIndex(games.values());
-const httpServer = createServer(
-  createStaticHandler(
-    {
-      console: fromHere('../../console/dist'),
-      controller: fromHere('../../controller/dist'),
-      sdk: {
-        screen: fromHere('../../../packages/sdk-screen/dist'),
-        controller: fromHere('../../../packages/sdk-controller/dist'),
-      },
-      games: GAMES_DIR,
+const handleStatic = createStaticHandler(
+  {
+    console: fromHere('../../console/dist'),
+    controller: fromHere('../../controller/dist'),
+    sdk: {
+      screen: fromHere('../../../packages/sdk-screen/dist'),
+      controller: fromHere('../../../packages/sdk-controller/dist'),
     },
-    () => gameIndex,
-    () => ({ status: 'ok', database: database ? 'up' : 'unavailable' }),
-  ),
+    games: GAMES_DIR,
+  },
+  () => gameIndex,
+  () => ({ status: 'ok', database: database ? 'up' : 'unavailable' }),
 );
+const httpServer = createServer(async (req, res) => {
+  if (await handleAuth(req, res)) return;
+  await handleStatic(req, res);
+});
 
 // ---------- WebSocket ----------
 // noServer : avec `server`, ws refuserait toutes les connexions hors de /ws, dont celles de Socket.IO.
@@ -69,7 +74,15 @@ httpServer.on('upgrade', (req, socket, head) => {
   if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return;
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
-attachRealtime(httpServer, { games });
+attachRealtime(httpServer, {
+  games,
+  resolveAccountId: authService
+    ? async (cookieHeader) => {
+        const account = await authService.getSessionAccount(readSessionCookie(cookieHeader));
+        return account?.id ?? null;
+      }
+    : undefined,
+});
 const alive = new WeakSet<WebSocket>();
 
 function send(ws: WebSocket, msg: ServerMsg): void {

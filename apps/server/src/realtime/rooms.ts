@@ -36,6 +36,7 @@ export interface PlayerSession {
   nickname: string;
   avatar: PublicPlayer['avatar'];
   color: number;
+  accountId: string | null;
   status: 'connected' | 'disconnected';
   joinOrder: number;
   simulated: boolean;
@@ -85,6 +86,7 @@ export interface JoinRequest {
   nickname: string;
   avatar: PublicPlayer['avatar'];
   simulated: boolean;
+  accountId?: string | null;
 }
 
 function fail<T>(code: ProtocolError['code'], message: string): Result<T> {
@@ -159,6 +161,7 @@ export class RoomManager {
       nickname: request.nickname,
       avatar: request.avatar,
       color: this.freeColor(room),
+      accountId: request.accountId ?? null,
       status: 'connected',
       joinOrder: room.nextJoinOrder++,
       simulated: request.simulated,
