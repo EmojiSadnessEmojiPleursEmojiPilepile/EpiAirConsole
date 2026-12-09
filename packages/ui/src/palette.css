@@ -11,4 +11,14 @@
   --color-bone: #f3ece4;
   --color-flame: #ff5a1f;
   --color-toxic-green: #9dff3a;
+
+  /* Couleurs des joueurs : celles des rendus de la manette (packages/assets). */
+  --player-red: #e8202e;
+  --player-amber: #f28c0f;
+  --player-yellow: #ffd21f;
+  --player-green: #35c24a;
+  --player-blue: #1656cc;
+  --player-violet: #7331c2;
+  --player-pink: #f04fa8;
+  --player-silver: #c3c8d2;
 }
