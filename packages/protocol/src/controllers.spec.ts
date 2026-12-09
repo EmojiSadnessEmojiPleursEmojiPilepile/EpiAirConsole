@@ -1,36 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { componentSchema, layoutSchema, type Layout } from './common.ts';
+import {
+  componentSchema,
+  forcedOrientation,
+  layoutOrientations,
+  layoutSchema,
+  type Layout,
+} from './common.ts';
 import { CARDS_MAX, STROKE_MAX_POINTS, matchesLayout, matchesPrivateValue } from './controllers.ts';
 
 const label = { fr: 'Nom', en: 'Name' };
 
 const components = {
-  button: { id: 'jump', kind: 'button', area: 'right', label },
-  dpad: { id: 'move', kind: 'dpad', area: 'left', label, axes: 'horizontal' },
-  joystick: { id: 'aim', kind: 'joystick', area: 'right-bottom', label },
-  touchpad: { id: 'pad', kind: 'touchpad', area: 'center', label },
-  text: { id: 'answer', kind: 'text', area: 'top', label, maxLength: 5 },
+  button: { id: 'jump', kind: 'button', label },
+  dpad: { id: 'move', kind: 'dpad', label, axes: 'horizontal' },
+  joystick: { id: 'aim', kind: 'joystick', label },
+  touchpad: { id: 'pad', kind: 'touchpad', label },
+  text: { id: 'answer', kind: 'text', label, maxLength: 5 },
   choice: {
     id: 'vote',
     kind: 'choice',
-    area: 'center',
     label,
     choices: [
       { id: 'yes', label: { fr: 'Oui', en: 'Yes' } },
       { id: 'no', label: { fr: 'Non', en: 'No' } },
     ],
   },
-  drawing: { id: 'sketch', kind: 'drawing', area: 'center', label },
-  tilt: { id: 'steer', kind: 'tilt', area: 'center', label },
-  label: { id: 'title', kind: 'label', area: 'top', label, text: { fr: 'Salut', en: 'Hi' } },
-  status: { id: 'info', kind: 'status', area: 'bottom', label },
-  cards: { id: 'hand', kind: 'cards', area: 'bottom', label },
+  drawing: { id: 'sketch', kind: 'drawing', label },
+  tilt: { id: 'steer', kind: 'tilt', label },
+  label: { id: 'title', kind: 'label', label, text: { fr: 'Salut', en: 'Hi' } },
+  status: { id: 'info', kind: 'status', label },
+  cards: { id: 'hand', kind: 'cards', label },
 };
+
+// Une colonne : un composant par ligne.
+const column = (ids: string[]) => ({
+  columns: 1,
+  rows: ids.length,
+  positions: Object.fromEntries(ids.map((id, y) => [id, { x: 0, y }])),
+});
 
 const layout: Layout = layoutSchema.parse({
   id: 'all',
-  orientation: 'landscape',
   components: Object.values(components),
+  landscape: column(Object.values(components).map((component) => component.id)),
 });
 
 describe('schémas des composants', () => {
@@ -41,7 +53,7 @@ describe('schémas des composants', () => {
   it.each([
     ['sans nom anglais', { ...components.button, label: { fr: 'Sauter' } }],
     ['avec une option inconnue', { ...components.button, color: 'red' }],
-    ['avec une zone inconnue', { ...components.button, area: 'corner' }],
+    ["avec l'ancienne zone area", { ...components.button, area: 'left' }],
     ['dpad aux axes inconnus', { ...components.dpad, axes: 'diagonal' }],
     ['text au-delà du plafond de 120', { ...components.text, maxLength: 121 }],
     ['choice à un seul choix', { ...components.choice, choices: [components.choice.choices[0]] }],
@@ -77,7 +89,66 @@ describe('schéma d’une disposition', () => {
   it('refuse une disposition vide ou trop grande', () => {
     expect(layoutSchema.safeParse({ ...layout, components: [] }).success).toBe(false);
     const many = Array.from({ length: 13 }, (_, i) => ({ ...components.button, id: `b-${i}` }));
-    expect(layoutSchema.safeParse({ ...layout, components: many }).success).toBe(false);
+    const manyIds = many.map((component) => component.id);
+    expect(
+      layoutSchema.safeParse({ ...layout, components: many, landscape: column(manyIds) }).success,
+    ).toBe(false);
+  });
+});
+
+describe('grilles de la disposition', () => {
+  const two = [components.button, components.dpad];
+  const grid = (positions: Record<string, object>, columns = 2, rows = 1) => ({
+    columns,
+    rows,
+    positions,
+  });
+  const parse = (portrait: object | undefined, landscape?: object) =>
+    layoutSchema.safeParse({ id: 'main', components: two, portrait, landscape });
+  const messages = (result: ReturnType<typeof parse>) =>
+    result.success ? [] : result.error.issues.map((issue) => issue.message);
+
+  it('accepte une grille par orientation, ou les deux', () => {
+    const ok = grid({ jump: { x: 0, y: 0 }, move: { x: 1, y: 0 } });
+    expect(parse(ok).success).toBe(true);
+    expect(parse(undefined, ok).success).toBe(true);
+    expect(parse(ok, ok).success).toBe(true);
+  });
+
+  it('refuse une disposition sans grille', () => {
+    expect(messages(parse(undefined))).toEqual([
+      'Donne au moins une grille : portrait ou landscape.',
+    ]);
+  });
+
+  it.each([
+    [
+      'qui sort de la grille',
+      { jump: { x: 0, y: 0 }, move: { x: 1, y: 0, w: 2 } },
+      'move sort de la grille (2 × 1).',
+    ],
+    [
+      'qui chevauche un autre',
+      { jump: { x: 0, y: 0, w: 2 }, move: { x: 1, y: 0 } },
+      'move chevauche jump.',
+    ],
+    ['sans place', { jump: { x: 0, y: 0 } }, "move n'a pas de place dans la grille."],
+    [
+      'inconnu',
+      { jump: { x: 0, y: 0 }, move: { x: 1, y: 0 }, ghost: { x: 0, y: 0 } },
+      'Composant inconnu dans la grille : ghost.',
+    ],
+  ])('refuse un composant %s', (_, positions, message) => {
+    expect(messages(parse(grid(positions)))).toContain(message);
+  });
+
+  it('dit quelle orientation le jeu impose', () => {
+    const ok = grid({ jump: { x: 0, y: 0 }, move: { x: 1, y: 0 } });
+    const only = layoutSchema.parse({ id: 'main', components: two, landscape: ok });
+    const both = layoutSchema.parse({ id: 'main', components: two, portrait: ok, landscape: ok });
+    expect(forcedOrientation(only)).toBe('landscape');
+    expect(forcedOrientation(both)).toBeNull();
+    expect(layoutOrientations(both)).toEqual(['portrait', 'landscape']);
   });
 });
 

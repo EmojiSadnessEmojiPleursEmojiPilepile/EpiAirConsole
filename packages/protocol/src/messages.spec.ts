@@ -18,10 +18,8 @@ const player = {
 };
 const layout = {
   id: 'main',
-  orientation: 'landscape',
-  components: [
-    { id: 'jump', kind: 'button', area: 'right-bottom', label: { fr: 'Sauter', en: 'Jump' } },
-  ],
+  landscape: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+  components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
 };
 const accessibility = {
   colorblindMode: 'none',
@@ -124,7 +122,12 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
   },
   'controller:layout': {
     valid: { layout },
-    invalid: { layout: { ...layout, orientation: 'diagonal' } },
+    invalid: {
+      layout: {
+        ...layout,
+        landscape: { columns: 1, rows: 1, positions: { jump: { x: 1, y: 0, w: 1, h: 1 } } },
+      },
+    },
   },
   'game:input': {
     valid: { playerId: 'p1', c: 'jump', k: 'down', t: 1234 },
@@ -198,12 +201,15 @@ describe('disposition de manette', () => {
     const answer = {
       id: 'answer',
       kind: 'text',
-      area: 'center',
       label: { fr: 'Réponse', en: 'Answer' },
       maxLength: 20,
     };
     const parsed = serverMessages['controller:layout'].parse({
-      layout: { ...layout, components: [answer] },
+      layout: {
+        ...layout,
+        components: [answer],
+        landscape: { columns: 1, rows: 1, positions: { answer: { x: 0, y: 0, w: 1, h: 1 } } },
+      },
     });
     expect(parsed.layout.components[0]).toHaveProperty('maxLength', 20);
   });
