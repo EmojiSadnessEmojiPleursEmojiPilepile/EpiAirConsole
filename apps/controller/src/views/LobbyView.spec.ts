@@ -34,7 +34,7 @@ describe('salon', () => {
   it('affiche chaque joueur avec son avatar et son pseudo', () => {
     const items = setup().findAll('li');
     expect(items.map((item) => item.text())).toEqual(['Zoé (toi, hôte)', 'Max (déconnecté)']);
-    expect(items[0]!.find('svg').attributes('aria-hidden')).toBe('true');
+    expect(items[0]!.get('img.player-avatar').attributes('alt')).toBe('');
   });
 
   it("dit au joueur qu'il est l'hôte", () => {

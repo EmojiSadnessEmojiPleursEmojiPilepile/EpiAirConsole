@@ -43,3 +43,14 @@ describe('choix multiple', () => {
     expect(wrapper.emitted('input')).toBeUndefined();
   });
 });
+
+describe('rendu du choix', () => {
+  it('remplit la puce du choix coché', async () => {
+    const wrapper = setup();
+    const dots = () => wrapper.findAll('img.dot').map((image) => image.attributes('srcset'));
+    expect(dots().every((source) => source?.includes('choice/empty'))).toBe(true);
+    await wrapper.findAll('input[type="radio"]')[1]!.setValue(true);
+    expect(dots()[0]).toContain('choice/empty');
+    expect(dots()[1]).toContain('choice/chosen-red');
+  });
+});

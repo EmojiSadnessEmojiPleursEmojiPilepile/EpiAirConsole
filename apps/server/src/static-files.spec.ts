@@ -27,6 +27,7 @@ beforeAll(async () => {
   await put('games/demo/manifest.json', '{}');
   await put('controller/index.html', '<p>manette</p>');
   await put('controller/assets/pad.js', 'console.log("pad")');
+  await put('bank/avatar/star-red@2x.webp', 'RIFF');
   await put('secret.txt', 'secret');
 
   const roots: StaticRoots = {
@@ -34,6 +35,7 @@ beforeAll(async () => {
     controller: join(root, 'controller'),
     sdk: { screen: join(root, 'sdk-screen'), controller: join(root, 'sdk-controller') },
     games: join(root, 'games'),
+    bank: join(root, 'bank'),
   };
   const index = [{ id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } }];
   server = createServer(createStaticHandler(roots, () => index));
@@ -44,6 +46,22 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
   await rm(root, { recursive: true, force: true });
+});
+
+describe('banque d’assets', () => {
+  it('sert une image de la banque avec CORS', async () => {
+    const res = await fetch(base + '/assets/bank/avatar/star-red@2x.webp');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/webp');
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it.each(['/assets/bank/avatar/absent@1x.webp', '/assets/bank/..%2f..%2fsecret.txt'])(
+    'refuse %s',
+    async (path) => {
+      expect((await fetch(base + path)).status).toBe(404);
+    },
+  );
 });
 
 describe('SDK', () => {

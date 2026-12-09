@@ -28,12 +28,14 @@ describe('cartes', () => {
     const wrapper = mount(CardsControl, { props: { component, value } });
     const cards = wrapper.findAll('button.card');
     expect(cards[0]!.text()).toBe('As de cœur');
-    expect(cards[1]!.get('img').attributes()).toMatchObject({
+    expect(cards[0]!.get('img.background').attributes('srcset')).toContain('card/face-red@1x');
+    expect(cards[1]!.get('.art img').attributes()).toMatchObject({
       src: '/assets/bank/cards/spade-king@1x.webp',
       alt: 'Roi de pique',
     });
     expect(cards[2]!.classes()).toContain('face-down');
     expect(cards[2]!.text()).toBe('Carte face cachée');
+    expect(cards[2]!.get('img.background').attributes('srcset')).toContain('card/back-red@1x');
   });
 
   it('montre une seule carte en grand', () => {

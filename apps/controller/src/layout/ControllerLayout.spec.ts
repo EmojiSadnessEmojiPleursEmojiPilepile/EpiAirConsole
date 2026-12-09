@@ -144,8 +144,8 @@ describe('couleur d’accent et états des composants', () => {
 
   it('prend la couleur du joueur, ou l’accent donné par le jeu', () => {
     const wrapper = mountStates();
-    expect(cellOf(wrapper, 'aim').style.getPropertyValue('--accent')).toBe('var(--color-mist)');
-    expect(cellOf(wrapper, 'jump').style.getPropertyValue('--accent')).toBe('var(--color-flame)');
+    expect(cellOf(wrapper, 'aim').style.getPropertyValue('--accent')).toBe('var(--player-violet)');
+    expect(cellOf(wrapper, 'jump').style.getPropertyValue('--accent')).toBe('var(--player-amber)');
   });
 
   it('grise un composant : il est annoncé et n’envoie plus rien', async () => {

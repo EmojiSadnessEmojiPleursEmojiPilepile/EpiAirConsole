@@ -136,6 +136,16 @@ describe('événements reçus', () => {
   });
 });
 
+describe('banque d’assets', () => {
+  it('donne l’adresse d’une image à partir de son identifiant', () => {
+    expect(sdk.assets.url('avatar/star-red')).toBe('/assets/bank/avatar/star-red@1x.webp');
+    expect(sdk.assets.url('avatar/star-red', 3)).toBe('/assets/bank/avatar/star-red@3x.webp');
+    expect(sdk.assets.srcset('icon/crown')).toBe(
+      '/assets/bank/icon/crown@1x.webp 1x, /assets/bank/icon/crown@2x.webp 2x, /assets/bank/icon/crown@3x.webp 3x',
+    );
+  });
+});
+
 describe('requêtes du jeu', () => {
   async function answer(data: unknown = {}) {
     const request = (await fake.next()) as { id: number };

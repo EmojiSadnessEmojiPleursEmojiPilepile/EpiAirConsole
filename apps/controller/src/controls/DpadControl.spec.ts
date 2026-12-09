@@ -72,3 +72,25 @@ describe('croix directionnelle', () => {
     expect(wrapper.emitted('input')).toBeUndefined();
   });
 });
+
+describe('rendu de la croix', () => {
+  it('pose le socle des axes, puis passe la flèche enfoncée au rendu « appuyé »', async () => {
+    const wrapper = mount(DpadControl, {
+      props: {
+        component: {
+          id: 'move',
+          kind: 'dpad',
+          axes: 'horizontal',
+          accent: 5,
+          label: { fr: 'Déplacement', en: 'Move' },
+        },
+      },
+    });
+    const sources = () => wrapper.findAll('img').map((image) => image.attributes('srcset'));
+    expect(sources()[0]).toContain('dpad/base-horizontal');
+    expect(sources()).toHaveLength(3);
+    await wrapper.findAll('button')[0]!.trigger('pointerdown');
+    expect(sources()[1]).toContain('dpad/left-pressed-violet');
+    expect(sources()[2]).toContain('dpad/right-rest-violet');
+  });
+});
