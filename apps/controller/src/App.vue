@@ -73,8 +73,8 @@ const session = createControllerSession({
 });
 const { phase, connected, code, error, notice, players, playerId, hostPlayerId, roomState } =
   session;
-const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode, chat } =
-  session;
+const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode } = session;
+const { chat, proposals } = session;
 
 type Menu = 'accessibility' | 'host' | 'account';
 const openMenu = ref<Menu | null>(null);
@@ -304,6 +304,9 @@ onUnmounted(() => {
         :chat="chat"
         :send-chat="sendChat"
         :send-profile="sendProfile"
+        :current-game-id="currentGameId"
+        :proposals="proposals"
+        :run="session.command"
         @dev-mode="setDevMode"
       />
 

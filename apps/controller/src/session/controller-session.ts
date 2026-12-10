@@ -73,7 +73,8 @@ export type HostCommand =
   | 'room:kick'
   | 'room:transfer-host';
 // Actions de tous les joueurs au lobby.
-export type PlayerCommand = 'chat:send' | 'player:profile';
+export type PlayerCommand = 'chat:send' | 'player:profile' | 'game:propose';
+export type Proposal = ServerPayload<'room:state'>['proposals'][number];
 export type SessionCommand = HostCommand | PlayerCommand;
 type Entry = 'ok' | 'refused' | 'no-answer';
 
@@ -123,6 +124,7 @@ export function createControllerSession({
   const hostPlayerId = ref<string | null>(null);
   const roomState = ref<RoomState>('lobby');
   const currentGameId = ref<string | null>(null);
+  const proposals = ref<Proposal[]>([]);
   const paused = ref(false);
   const devMode = ref(false);
   const layout = ref<Layout | null>(null);
@@ -247,6 +249,7 @@ export function createControllerSession({
     hostPlayerId.value = null;
     roomState.value = 'lobby';
     currentGameId.value = null;
+    proposals.value = [];
     paused.value = false;
     devMode.value = false;
     chat.value = [];
@@ -299,6 +302,7 @@ export function createControllerSession({
         hostPlayerId.value = message.payload.hostPlayerId;
         roomState.value = message.payload.state;
         currentGameId.value = message.payload.currentGameId;
+        proposals.value = message.payload.proposals;
         paused.value = message.payload.paused;
         devMode.value = message.payload.devMode;
         if (message.payload.state !== 'in-game') setLayout(null);
@@ -429,6 +433,7 @@ export function createControllerSession({
     hostPlayerId,
     roomState,
     currentGameId,
+    proposals,
     paused,
     devMode,
     layout,

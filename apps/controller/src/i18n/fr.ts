@@ -29,6 +29,14 @@ export const fr = {
     inGame: 'Partie en cours. La manette arrive.',
     results: 'Partie terminée.',
   },
+  games: {
+    title: 'Jeux',
+    proposeHint:
+      'Touche un jeu pour le proposer à l’hôte. Touche-le encore pour retirer ta proposition.',
+    chooseHint: 'Touche un jeu pour le choisir, puis lance la partie.',
+    chosen: 'choisi',
+    proposedBy: (names: string[]) => `Proposé par ${names.join(', ')}`,
+  },
   profile: {
     open: 'Changer d’avatar',
     close: 'Fermer',

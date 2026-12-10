@@ -42,6 +42,8 @@ export const clientMessages = {
   'room:transfer-host': playerRef,
   'room:dev-mode': z.object({ enabled: z.boolean() }),
   'game:select': z.object({ gameId: slugSchema }),
+  // Au lobby, un joueur propose un jeu à l'hôte ; null retire sa proposition.
+  'game:propose': z.object({ gameId: slugSchema.nullable() }),
   'game:launch': empty,
   'game:set-controller': z.object({ target: targetSchema, layout: layoutSchema }),
   // Grise, remet ou met en avant un composant sans renvoyer la disposition.
@@ -88,6 +90,8 @@ export const serverMessages = {
     hostPlayerId: idSchema.nullable(),
     state: roomStateSchema,
     currentGameId: slugSchema.nullable(),
+    // Une proposition au plus par joueur, vidée au lancement d'une partie.
+    proposals: z.array(z.object({ playerId: idSchema, gameId: slugSchema })).max(MAX_PLAYERS),
     paused: z.boolean(),
     devMode: z.boolean(),
   }),
@@ -172,6 +176,7 @@ export const controllerMessageTypes: readonly ClientMessageType[] = [
   'player:accessibility',
   'chat:send',
   'player:profile',
+  'game:propose',
   'net:ping',
 ];
 export type ServerMessageType = keyof typeof serverMessages;

@@ -55,6 +55,8 @@ export interface Room {
   players: PlayerSession[];
   state: RoomState;
   currentGameId: string | null;
+  // Jeu proposé par chaque joueur au lobby.
+  proposals: Map<string, string>;
   matchId: string | null;
   paused: boolean;
   // Mode développeur de la console : simulateur, journal, latence (ADR-0020).
@@ -138,6 +140,7 @@ export class RoomManager {
       players: [],
       state: 'lobby',
       currentGameId: null,
+      proposals: new Map(),
       matchId: null,
       paused: false,
       devMode: false,
@@ -221,6 +224,7 @@ export class RoomManager {
     if (index === -1) return;
     room.players.splice(index, 1);
     room.layouts.delete(playerId);
+    room.proposals.delete(playerId);
     this.cancel(room, graceKey(playerId));
     this.notify(room, { to: 'room' }, 'room:player-left', { playerId, reason });
     if (room.hostPlayerId === playerId) {
@@ -315,6 +319,7 @@ export class RoomManager {
       hostPlayerId: room.hostPlayerId,
       state: room.state,
       currentGameId: room.currentGameId,
+      proposals: [...room.proposals].map(([playerId, gameId]) => ({ playerId, gameId })),
       paused: room.paused,
       devMode: room.devMode,
     });

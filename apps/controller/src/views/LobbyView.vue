@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { PublicPlayer, ServerPayload } from '@capslock/protocol';
+import type { ClientPayload, PublicPlayer, ServerPayload } from '@capslock/protocol';
 import { computed } from 'vue';
 import ChatPanel from '../components/ChatPanel.vue';
 import PlayerAvatar from '../components/PlayerAvatar.vue';
 import ProfilePicker from '../components/ProfilePicker.vue';
 import DevModeSwitch from '../host/DevModeSwitch.vue';
 import { t } from '../i18n/fr';
-import type { ChatEntry } from '../session/controller-session';
+import LobbyGames from '../components/LobbyGames.vue';
+import type { ChatEntry, Proposal, SessionCommand } from '../session/controller-session';
 
 const props = defineProps<{
   players: PublicPlayer[];
@@ -17,6 +18,9 @@ const props = defineProps<{
   chat: ChatEntry[];
   sendChat: (text: string) => Promise<string | null>;
   sendProfile: (profile: { color?: number; shape?: number }) => Promise<string | null>;
+  currentGameId: string | null;
+  proposals: Proposal[];
+  run: <T extends SessionCommand>(type: T, payload: ClientPayload<T>) => Promise<string | null>;
 }>();
 const emit = defineEmits<{ 'dev-mode': [enabled: boolean] }>();
 
@@ -55,6 +59,16 @@ const status = computed(() => {
       <DevModeSwitch :enabled="devMode" @change="emit('dev-mode', $event)" />
     </template>
     <p role="status">{{ status }}</p>
+
+    <LobbyGames
+      v-if="roomState !== 'in-game'"
+      :players="players"
+      :player-id="playerId"
+      :is-host="playerId !== null && playerId === hostPlayerId"
+      :current-game-id="currentGameId"
+      :proposals="proposals"
+      :run="run"
+    />
 
     <section aria-labelledby="players-title">
       <h2 id="players-title">{{ t.lobby.players(players.length) }}</h2>

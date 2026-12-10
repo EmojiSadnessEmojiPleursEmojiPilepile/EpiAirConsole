@@ -310,6 +310,9 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     'game:select': (socket, payload, reply) =>
       answer(reply, matches.select(roomOf(socket), payload.gameId)),
 
+    'game:propose': (socket, payload, reply) =>
+      answer(reply, matches.propose(roomOf(socket), dataOf(socket).playerId!, payload.gameId)),
+
     'game:launch': (socket, _payload, reply) => answer(reply, matches.launch(roomOf(socket))),
 
     'game:set-controller': (socket, payload, reply) =>

@@ -5,6 +5,7 @@ import QrcodeVue from 'qrcode.vue';
 import DevPanel from '../components/DevPanel.vue';
 import GameFrame from '../components/GameFrame.vue';
 import LatencyPanel from '../components/LatencyPanel.vue';
+import LobbyGames from '../components/LobbyGames.vue';
 import MessageList from '../components/MessageList.vue';
 import MessageLog from '../components/MessageLog.vue';
 import QuitMatch from '../components/QuitMatch.vue';
@@ -25,6 +26,8 @@ const {
   hostPlayerId,
   devMode,
   roomState,
+  currentGameId,
+  proposals,
   rtt,
   error,
   currentGame,
@@ -165,6 +168,12 @@ const joinUrl = computed(() =>
     </section>
 
     <section class="right">
+      <LobbyGames
+        v-if="roomState !== 'in-game'"
+        :players="players"
+        :current-game-id="currentGameId"
+        :proposals="proposals"
+      />
       <h2>Messages</h2>
       <MessageList :messages="shownMessages" big />
     </section>
@@ -224,7 +233,7 @@ h2 {
   font-size: 18px;
   margin: 24px 0 8px;
 }
-.right h2 {
+.right h2:first-child {
   margin-top: 0;
 }
 .code {
