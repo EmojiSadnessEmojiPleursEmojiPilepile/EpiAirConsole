@@ -17,10 +17,13 @@ import { io } from 'socket.io-client';
 import { onMounted, onUnmounted, ref } from 'vue';
 import type { Traffic } from '../devtools/message-log';
 import { buildGameState, toAck } from '../game/game-state';
+import { readLocalManifest } from '../game/local-game';
 
 type RoomState = ServerPayload<'room:state'>['state'];
 
 const SERVER_TIMEOUT_MS = 5000;
+// L'import télécharge l'archive depuis GitHub : le serveur répond plus tard.
+const IMPORT_TIMEOUT_MS = 60_000;
 const createAckSchema = ackSchema(responses['room:create']);
 const resumeAckSchema = ackSchema(responses['room:resume-console']);
 export const CONSOLE_STORAGE_KEY = 'capslock-console';
@@ -54,7 +57,9 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
   const rtt = ref<number | null>(null);
   let pingTimer: ReturnType<typeof setInterval> | undefined;
   const error = ref('');
-  const currentGame = ref<{ gameId: string; matchId: string } | null>(null);
+  const currentGame = ref<ServerPayload<'game:started'> | null>(null);
+  // Résultat du dernier import ou chargement de jeu local, affiché sur la console.
+  const externalGame = ref<{ text: string; failed: boolean } | null>(null);
   const accessibility = new Map<string, AccessibilityOptions>();
   const listeners = new Set<(message: ServerMessage) => void>();
   const locale = navigator.language.startsWith('en') ? 'en' : 'fr';
@@ -73,9 +78,13 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
     return raw;
   }
 
-  async function send(type: ClientMessageType, payload: unknown): Promise<Ack<unknown>> {
+  async function send(
+    type: ClientMessageType,
+    payload: unknown,
+    timeoutMs = SERVER_TIMEOUT_MS,
+  ): Promise<Ack<unknown>> {
     try {
-      return toAck(await emit(type, payload, SERVER_TIMEOUT_MS));
+      return toAck(await emit(type, payload, timeoutMs));
     } catch {
       return { ok: false, error: { code: 'timeout', message: "Le serveur n'a pas répondu." } };
     }
@@ -85,6 +94,26 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
   async function setDevMode(enabled: boolean): Promise<void> {
     const ack = await send('room:dev-mode', { enabled });
     if (!ack.ok) error.value = ack.error.message;
+  }
+
+  async function importGame(url: string): Promise<void> {
+    externalGame.value = { text: 'Import en cours…', failed: false };
+    const ack = await send('game:import', { url }, IMPORT_TIMEOUT_MS);
+    externalGame.value = ack.ok
+      ? { text: 'Jeu importé et choisi.', failed: false }
+      : { text: ack.error.message, failed: true };
+  }
+
+  async function loadLocalGame(url: string): Promise<void> {
+    const local = await readLocalManifest(url);
+    if (!local.ok) {
+      externalGame.value = { text: local.message, failed: true };
+      return;
+    }
+    const ack = await send('game:load-local', { url: local.url, manifest: local.manifest });
+    externalGame.value = ack.ok
+      ? { text: `Jeu local choisi : ${local.manifest.name.fr}.`, failed: false }
+      : { text: ack.error.message, failed: true };
   }
 
   function onServerMessage(listener: (message: ServerMessage) => void): () => void {
@@ -157,6 +186,8 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
       if (message.payload.state !== 'in-game') currentGame.value = null;
     } else if (message.type === 'game:started') {
       currentGame.value = message.payload;
+    } else if (message.type === 'game:local-requested') {
+      void loadLocalGame(message.payload.url);
     } else if (message.type === 'net:pong') {
       const measured = Date.now() - message.payload.clientTime;
       rtt.value = Math.min(NET_DURATION_MAX_MS, Math.max(0, measured));
@@ -191,8 +222,11 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
     rtt,
     error,
     currentGame,
+    externalGame,
     send,
     setDevMode,
+    importGame,
+    loadLocalGame,
     onServerMessage,
     gameState,
   };

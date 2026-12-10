@@ -3,6 +3,7 @@ import { SIMULATED_INPUT_MESSAGE, simulatedInputSchema } from '@capslock/protoco
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import DevPanel from '../components/DevPanel.vue';
+import ExternalGames from '../components/ExternalGames.vue';
 import GameFrame from '../components/GameFrame.vue';
 import LatencyPanel from '../components/LatencyPanel.vue';
 import MessageList from '../components/MessageList.vue';
@@ -24,8 +25,11 @@ const {
   rtt,
   error,
   currentGame,
+  externalGame,
   send,
   setDevMode,
+  importGame,
+  loadLocalGame,
   onServerMessage,
   gameState,
 } = useConsoleRoom({ onTraffic: (traffic) => record('socket', traffic) });
@@ -126,6 +130,13 @@ const joinUrl = computed(() =>
         />
         Mode développeur
       </label>
+      <ExternalGames
+        :state="roomState"
+        :dev-mode="devMode"
+        :message="externalGame"
+        @import="importGame"
+        @load-local="loadLocalGame"
+      />
     </section>
 
     <section class="right">
@@ -150,7 +161,8 @@ const joinUrl = computed(() =>
     <GameFrame
       v-if="currentGame"
       :key="currentGame.matchId"
-      :game-id="currentGame.gameId"
+      :url="currentGame.url"
+      :source="currentGame.source"
       :send="send"
       :state="gameState"
       :subscribe="onServerMessage"
