@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { PublicPlayer, ServerPayload } from '@capslock/protocol';
 import { computed } from 'vue';
+import ChatPanel from '../components/ChatPanel.vue';
 import PlayerAvatar from '../components/PlayerAvatar.vue';
 import DevModeSwitch from '../host/DevModeSwitch.vue';
 import { t } from '../i18n/fr';
+import type { ChatEntry } from '../session/controller-session';
 
 const props = defineProps<{
   players: PublicPlayer[];
@@ -11,6 +13,8 @@ const props = defineProps<{
   hostPlayerId: string | null;
   roomState: ServerPayload<'room:state'>['state'];
   devMode: boolean;
+  chat: ChatEntry[];
+  sendChat: (text: string) => Promise<string | null>;
 }>();
 const emit = defineEmits<{ 'dev-mode': [enabled: boolean] }>();
 
@@ -56,6 +60,8 @@ const status = computed(() => {
         </li>
       </ul>
     </section>
+
+    <ChatPanel v-if="roomState !== 'in-game'" :entries="chat" :send="sendChat" />
   </main>
 </template>
 

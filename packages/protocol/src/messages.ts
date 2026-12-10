@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  CHAT_MESSAGE_MAX_LENGTH,
   MAX_PLAYERS,
   REASON_MAX_LENGTH,
   accessibilityOptionsSchema,
@@ -69,6 +70,7 @@ export const clientMessages = {
   'game:achievement': z.object({ playerId: idSchema, achievementId: slugSchema }),
   'game:crashed': z.object({ reason: z.string().max(REASON_MAX_LENGTH) }),
   'player:accessibility': z.object({ options: accessibilityOptionsSchema }),
+  'chat:send': z.object({ text: z.string().trim().min(1).max(CHAT_MESSAGE_MAX_LENGTH) }),
   // rtt : dernier aller-retour mesuré par le client, en millisecondes.
   'net:ping': z.object({ clientTime: timestampSchema, rtt: durationSchema.optional() }),
 } as const;
@@ -98,6 +100,13 @@ export const serverMessages = {
   'controller:component-state': z.object({ component: slugSchema, state: componentStateSchema }),
   'controller:haptics': z.object({ pattern: hapticsPatternSchema }),
   'room:accessibility': z.object({ playerId: idSchema, options: accessibilityOptionsSchema }),
+  // Texte déjà filtré par le serveur.
+  'chat:message': z.object({
+    messageId: idSchema,
+    playerId: idSchema,
+    text: z.string().min(1).max(CHAT_MESSAGE_MAX_LENGTH),
+    t: timestampSchema,
+  }),
   'net:pong': z.object({ clientTime: timestampSchema, serverTime: timestampSchema }),
   // Mode développeur : aller-retour d'une manette et temps de traitement de ses entrées par le serveur.
   'net:latency': z.object({ playerId: idSchema, rtt: durationSchema, serverMs: durationSchema }),
@@ -154,6 +163,7 @@ export const controllerMessageTypes: readonly ClientMessageType[] = [
   'game:quit',
   'controller:input',
   'player:accessibility',
+  'chat:send',
   'net:ping',
 ];
 export type ServerMessageType = keyof typeof serverMessages;

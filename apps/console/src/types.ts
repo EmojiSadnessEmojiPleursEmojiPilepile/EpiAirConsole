@@ -4,6 +4,14 @@ export interface ChatMessage {
   text: string;
 }
 
+// Message affiché par la console : prototype ws ou chat du salon (avec l'avatar de l'auteur).
+export interface DisplayedMessage {
+  id: number | string;
+  name: string;
+  text: string;
+  avatar?: { shape: number; color: number };
+}
+
 export type ClientMsg = { type: 'join'; name: string } | { type: 'message'; text: string };
 
 export type ServerMsg =

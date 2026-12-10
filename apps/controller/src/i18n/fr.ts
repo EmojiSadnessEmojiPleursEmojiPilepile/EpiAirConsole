@@ -29,6 +29,12 @@ export const fr = {
     inGame: 'Partie en cours. La manette arrive.',
     results: 'Partie terminée.',
   },
+  chat: {
+    title: 'Chat',
+    empty: 'Aucun message pour l’instant.',
+    label: 'Ton message',
+    send: 'Envoyer',
+  },
   layout: {
     title: 'Manette',
     rotate: {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SIMULATED_INPUT_MESSAGE, simulatedInputSchema } from '@capslock/protocol';
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import DevPanel from '../components/DevPanel.vue';
 import GameFrame from '../components/GameFrame.vue';
@@ -13,6 +13,9 @@ import { useLatency } from '../devtools/latency';
 import { useMessageLog, type LogLayer, type Traffic } from '../devtools/message-log';
 import { useLobby } from '../composables/useLobby';
 import { controllerJoinUrl } from '../join-url';
+import type { DisplayedMessage } from '../types';
+
+const MESSAGE_HISTORY_LENGTH = 200;
 
 const { messages, connected } = useLobby('host');
 const {
@@ -69,6 +72,37 @@ function onWindowMessage(event: MessageEvent): void {
 }
 onMounted(() => window.addEventListener('message', onWindowMessage));
 onUnmounted(() => window.removeEventListener('message', onWindowMessage));
+
+// Le panneau « Messages » montre le prototype ws et le chat du salon, dans l'ordre d'arrivée.
+const shownMessages = ref<DisplayedMessage[]>([]);
+const seenWsMessages = new Set<number>();
+function show(message: DisplayedMessage): void {
+  shownMessages.value = [...shownMessages.value, message].slice(-MESSAGE_HISTORY_LENGTH);
+}
+watch(
+  messages,
+  (list, previous) => {
+    // Liste plus courte : le serveur a redémarré et ses numéros repartent de zéro.
+    if (list.length < (previous?.length ?? 0)) seenWsMessages.clear();
+    for (const message of list) {
+      if (seenWsMessages.has(message.id)) continue;
+      seenWsMessages.add(message.id);
+      show(message);
+    }
+  },
+  { immediate: true },
+);
+onServerMessage((message) => {
+  if (message.type !== 'chat:message') return;
+  const author = players.value.find((p) => p.playerId === message.payload.playerId);
+  if (!author) return;
+  show({
+    id: message.payload.messageId,
+    name: author.nickname,
+    text: message.payload.text,
+    avatar: { shape: author.shape, color: author.color },
+  });
+});
 
 // L'iframe part tout de suite, sans attendre le room:state du serveur.
 function onGameStopped(reason: string): void {
@@ -130,7 +164,7 @@ const joinUrl = computed(() =>
 
     <section class="right">
       <h2>Messages</h2>
-      <MessageList :messages="messages" big />
+      <MessageList :messages="shownMessages" big />
     </section>
 
     <!-- Le simulateur reste visible pendant la partie : colonne fixe à droite, au-dessus du jeu. -->

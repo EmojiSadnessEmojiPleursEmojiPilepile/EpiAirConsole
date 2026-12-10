@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
 import {
   PROTOCOL_VERSION,
@@ -13,6 +14,8 @@ import {
 } from '@capslock/protocol';
 import { Server, type Namespace, type Socket } from 'socket.io';
 import {
+  CHAT_LIMIT,
+  CHAT_WINDOW_MS,
   DEFAULT_FLOOD_LIMITS,
   ROOM_CREATE_LIMIT,
   ROOM_JOIN_FAILURE_LIMIT,
@@ -129,6 +132,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   const matches = new MatchManager(rooms, notify, options.games ?? new Map());
   const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
   const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
+  const chatLimiter = new SlidingWindowLimiter(CHAT_LIMIT, CHAT_WINDOW_MS);
   const floodLimits = { ...DEFAULT_FLOOD_LIMITS, ...options.flood };
   // Dernier temps de traitement d'une entrée, par joueur (mesure de la latence).
   const inputServerMs = new Map<string, number>();
@@ -375,6 +379,26 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       notify(room, { to: 'console' }, 'room:accessibility', {
         playerId,
         options: payload.options,
+      });
+      reply.ok();
+    },
+
+    // Le texte est déjà filtré par filterPayload.
+    'chat:send': (socket, payload, reply) => {
+      const room = roomOf(socket);
+      const playerId = dataOf(socket).playerId!;
+      if (room.state === 'in-game') {
+        return reply.error('invalid-state', 'Le chat est fermé pendant une partie.');
+      }
+      if (chatLimiter.isBlocked(playerId)) {
+        return reply.error('rate-limited', 'Trop de messages. Attends quelques secondes.');
+      }
+      chatLimiter.hit(playerId);
+      notify(room, { to: 'room' }, 'chat:message', {
+        messageId: randomUUID(),
+        playerId,
+        text: payload.text,
+        t: Date.now(),
       });
       reply.ok();
     },

@@ -73,7 +73,8 @@ const session = createControllerSession({
 });
 const { phase, connected, code, error, notice, players, playerId, hostPlayerId, roomState } =
   session;
-const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode } = session;
+const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode, chat } =
+  session;
 
 type Menu = 'accessibility' | 'host' | 'account';
 const openMenu = ref<Menu | null>(null);
@@ -115,6 +116,10 @@ watch(isHost, (host) => {
 
 function setDevMode(enabled: boolean): void {
   void session.command('room:dev-mode', { enabled });
+}
+
+function sendChat(text: string): Promise<string | null> {
+  return session.command('chat:send', { text });
 }
 
 watch(accessibility, (options) => applyAccessibility(options, document.documentElement), {
@@ -292,6 +297,8 @@ onUnmounted(() => {
         :host-player-id="hostPlayerId"
         :room-state="roomState"
         :dev-mode="devMode"
+        :chat="chat"
+        :send-chat="sendChat"
         @dev-mode="setDevMode"
       />
 
