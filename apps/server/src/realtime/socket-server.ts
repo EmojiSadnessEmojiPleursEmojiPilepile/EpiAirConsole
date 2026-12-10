@@ -1,12 +1,14 @@
 import type { Server as HttpServer } from 'node:http';
 import {
   PROTOCOL_VERSION,
+  isSupportedGameProtocol,
   consoleMessageTypes,
   controllerMessageTypes,
   parseClientMessage,
   type Ack,
   type ClientMessageType,
   type ClientPayload,
+  type Manifest,
   type ProtocolError,
   type ServerMessageType,
   type ServerPayload,
@@ -29,6 +31,7 @@ import {
   type Room,
   type RoomTimings,
 } from './rooms.ts';
+import type { GameImporter } from '../import/importer.ts';
 import type { GameCatalog } from './games.ts';
 import { MatchManager } from './match.ts';
 import { checkRights, checkState, filterPayload, type Sender } from './validation.ts';
@@ -101,6 +104,11 @@ export interface RealtimeOptions {
   timings?: Partial<RoomTimings>;
   flood?: Partial<FloodLimits>;
   games?: GameCatalog;
+  // Ids du catalogue venus d'un import : bandeau « Jeu non vérifié ».
+  imported?: ReadonlySet<string>;
+  importer?: GameImporter;
+  // Après un import : synchronisation des succès du jeu avec la base.
+  onImported?: (manifest: Manifest) => Promise<unknown> | void;
   resolveAccountId?: (cookieHeader: string | undefined) => Promise<string | null>;
 }
 
@@ -126,7 +134,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   };
 
   const rooms = new RoomManager(notify, { ...DEFAULT_TIMINGS, ...options.timings });
-  const matches = new MatchManager(rooms, notify, options.games ?? new Map());
+  const matches = new MatchManager(rooms, notify, options.games ?? new Map(), options.imported);
   const createLimiter = new SlidingWindowLimiter(ROOM_CREATE_LIMIT);
   const joinFailures = new SlidingWindowLimiter(ROOM_JOIN_FAILURE_LIMIT);
   const floodLimits = { ...DEFAULT_FLOOD_LIMITS, ...options.flood };
@@ -297,6 +305,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       const room = roomOf(socket);
       if (room.devMode !== payload.enabled) {
         room.devMode = payload.enabled;
+        if (!room.devMode) matches.dropLocal(room);
         rooms.broadcastState(room);
       }
       reply.ok();
@@ -307,6 +316,34 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       answer(reply, matches.select(roomOf(socket), payload.gameId)),
 
     'game:launch': (socket, _payload, reply) => answer(reply, matches.launch(roomOf(socket))),
+
+    // Le jeu importé est ajouté au catalogue, puis choisi pour ce salon.
+    'game:import': (socket, payload, reply) => {
+      const { importer } = options;
+      if (!importer) return reply.error('import-failed', 'Import désactivé sur ce serveur.');
+      const room = roomOf(socket);
+      void importer.import(payload.url).then((result) => {
+        if (!result.ok) return reply.error(result.error.code, result.error.message);
+        void options.onImported?.(result.value);
+        if (room.state !== 'in-game') matches.select(room, result.value.id);
+        reply.ok({ gameId: result.value.id });
+      });
+    },
+
+    'game:load-local': (socket, payload, reply) => {
+      const room = roomOf(socket);
+      if (!payload.manifest) {
+        notify(room, { to: 'console' }, 'game:local-requested', { url: payload.url });
+        return reply.ok();
+      }
+      if (!isSupportedGameProtocol(payload.manifest.protocol)) {
+        return reply.error(
+          'invalid-payload',
+          `Protocole ${payload.manifest.protocol} non accepté par cette console.`,
+        );
+      }
+      answer(reply, matches.loadLocal(room, payload.url, payload.manifest));
+    },
 
     'game:set-controller': (socket, payload, reply) =>
       answer(reply, matches.setController(roomOf(socket), payload)),
