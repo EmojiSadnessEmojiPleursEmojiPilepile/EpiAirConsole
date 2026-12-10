@@ -15,8 +15,18 @@ const player = (playerId: string, nickname: string, status = 'connected'): Publi
   simulated: false,
 });
 const games = [
-  { id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } },
-  { id: 'duel', name: { fr: 'Duel', en: 'Duel' }, players: { min: 2, max: 2 } },
+  {
+    id: 'demo',
+    name: { fr: 'Démo', en: 'Demo' },
+    players: { min: 1, max: 4 },
+    source: 'platform' as const,
+  },
+  {
+    id: 'duel',
+    name: { fr: 'Duel', en: 'Duel' },
+    players: { min: 2, max: 2 },
+    source: 'imported' as const,
+  },
 ];
 
 let wrapper: ReturnType<typeof mount> | undefined;
@@ -155,6 +165,39 @@ describe("menu d'hôte", () => {
     await button('Lancer la partie')!.trigger('click');
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe('Une partie est en cours.');
+  });
+
+  it('marque un jeu importé comme non vérifié', async () => {
+    const { wrapper } = await setup();
+    const duel = wrapper.findAll('label').find((label) => label.text().startsWith('Duel'))!;
+    expect(duel.text()).toContain('non vérifié');
+  });
+
+  it('importe un jeu par le lien de son dépôt, puis relit la liste', async () => {
+    const loadGames = vi.fn(() => Promise.resolve(games));
+    const { wrapper, run } = await setup({ loadGames });
+    await wrapper.get('input[type="url"]').setValue(' https://github.com/org/emoji-arc ');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(run).toHaveBeenCalledWith('game:import', { url: 'https://github.com/org/emoji-arc' });
+    expect(loadGames).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('[role="status"]').text()).toBe('Jeu importé et choisi.');
+  });
+
+  it('charge un jeu local seulement en mode développeur', async () => {
+    const { wrapper } = await setup();
+    expect(wrapper.text()).not.toContain('Charger le jeu local');
+    wrapper.unmount();
+    const dev = await setup({ devMode: true });
+    const form = dev.wrapper.findAll('form')[1]!;
+    await form.trigger('submit');
+    await flushPromises();
+    expect(dev.run).toHaveBeenCalledWith('game:load-local', { url: 'http://localhost:5175/' });
+  });
+
+  it('n’affiche pas l’import pendant une partie', async () => {
+    const { wrapper } = await setup({ roomState: 'in-game', currentGameId: 'demo' });
+    expect(wrapper.text()).not.toContain('Importer un jeu');
   });
 
   it('dit quand la liste des jeux manque', async () => {

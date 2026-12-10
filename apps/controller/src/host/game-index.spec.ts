@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fetchGameIndex } from './game-index';
 
-const games = [{ id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } }];
+const games = [
+  { id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 }, source: 'platform' },
+];
 const answer =
   (body: unknown, ok = true) =>
   () =>

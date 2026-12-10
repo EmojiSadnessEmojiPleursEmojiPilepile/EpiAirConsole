@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createStaticHandler, type StaticRoots } from './static-files.ts';
+import { IMPORTED_GAME_CSP, createStaticHandler, type StaticRoots } from './static-files.ts';
 
 let root: string;
 let server: Server;
@@ -25,6 +25,8 @@ beforeAll(async () => {
   await put('games/demo/dist/index.html', '<p>demo</p>');
   await put('games/demo/dist/assets/main.js', 'import "/sdk/v1/sdk-screen.js";');
   await put('games/demo/manifest.json', '{}');
+  await put('imported/emoji-arc/0.1.0/dist/index.html', '<p>arc</p>');
+  await put('imported/emoji-arc/0.1.0/manifest.json', '{}');
   await put('controller/index.html', '<p>manette</p>');
   await put('controller/assets/pad.js', 'console.log("pad")');
   await put('bank/avatar/star-red@2x.webp', 'RIFF');
@@ -35,9 +37,17 @@ beforeAll(async () => {
     controller: join(root, 'controller'),
     sdk: { screen: join(root, 'sdk-screen'), controller: join(root, 'sdk-controller') },
     games: join(root, 'games'),
+    imported: join(root, 'imported'),
     bank: join(root, 'bank'),
   };
-  const index = [{ id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } }];
+  const index = [
+    {
+      id: 'demo',
+      name: { fr: 'Démo', en: 'Demo' },
+      players: { min: 1, max: 4 },
+      source: 'platform' as const,
+    },
+  ];
   server = createServer(
     createStaticHandler(
       roots,
@@ -117,13 +127,45 @@ describe('jeux', () => {
   });
 });
 
+describe('jeux importés', () => {
+  it('sert un jeu importé avec une CSP stricte', async () => {
+    const page = await fetch(`${base}/imported-games/emoji-arc/0.1.0/`);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toBe('<p>arc</p>');
+    const csp = page.headers.get('content-security-policy');
+    expect(csp).toBe(IMPORTED_GAME_CSP);
+    expect(csp).toContain("connect-src 'none'");
+  });
+
+  it('ne met pas cette CSP sur les jeux de la plateforme', async () => {
+    const page = await fetch(`${base}/games/demo/`);
+    expect(page.headers.get('content-security-policy')).toBeNull();
+  });
+
+  it.each([
+    '/imported-games/emoji-arc/',
+    '/imported-games/emoji-arc/0.1.0/manifest.json',
+    '/imported-games/emoji-arc/0.1.0/..%2f..%2f..%2fsecret.txt',
+    '/imported-games/emoji-arc/..%2f0.1.0/index.html',
+    '/imported-games/emoji-arc/.import-abc/index.html',
+    '/imported-games/demo/0.1.0/',
+  ])('refuse %s', async (path) => {
+    expect((await fetch(base + path)).status).toBe(404);
+  });
+});
+
 describe('liste des jeux', () => {
   it('sert /games/index.json en JSON', async () => {
     const res = await fetch(`${base}/games/index.json`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(await res.json()).toEqual([
-      { id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } },
+      {
+        id: 'demo',
+        name: { fr: 'Démo', en: 'Demo' },
+        players: { min: 1, max: 4 },
+        source: 'platform',
+      },
     ]);
   });
 });

@@ -62,7 +62,12 @@ describe('choix et lancement', () => {
     const started = waitFor(guest.socket, 'game:started');
     const state = waitFor(consoleSocket, 'room:state', (p) => p.state === 'in-game');
     await launch();
-    expect((await started).payload).toEqual({ gameId: 'demo-game', matchId: expect.any(String) });
+    expect((await started).payload).toEqual({
+      gameId: 'demo-game',
+      matchId: expect.any(String),
+      source: 'platform',
+      url: '/games/demo-game/index.html',
+    });
     expect(await state).toMatchObject({
       payload: { state: 'in-game', currentGameId: 'demo-game', paused: false },
     });
