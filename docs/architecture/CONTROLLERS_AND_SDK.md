@@ -450,10 +450,14 @@ Le dépôt modèle a `zod` en dépendance de développement : les types du SDK i
 ### 11.3 Importer le jeu
 1. Coller le lien du dépôt sur l'écran de la console ou sur la manette de l'hôte. Aucun autre joueur ne peut importer un jeu.
 2. Le serveur télécharge l'archive de la release et la vérifie : taille, chemins, liens symboliques, extensions, manifeste, version du protocole, crédits.
-3. Le serveur stocke le jeu dans la version de la release.
+3. Le serveur stocke le jeu dans la version de la release et le sert à `/imported-games/<id>/<version>/`.
 4. La console affiche le jeu avec le bandeau « Jeu non vérifié ».
 
 Un jeu importé est servi avec la CSP `connect-src 'none'`. Il ne communique qu'avec la console, par le SDK. Sa CSP autorise les scripts de `/sdk/`.
+
+Format de la release : une archive `game.zip` jointe à la release, avec `manifest.json` et le fichier de crédits à la racine, et le jeu construit dans `dist/`. C'est la forme d'un jeu de `games/`.
+
+La CSP refuse les scripts en ligne (`<script>` sans `src`) : le code du jeu est dans des fichiers `.js`. Un build Vite respecte cette règle.
 
 ## 12. Mode développeur
 Le mode développeur sert à tester un jeu à plusieurs sans téléphone ([ADR-0020](../adr/ADR-0020-controller-simulator.md)). Il couvre PF-DEV-01 à PF-DEV-03.

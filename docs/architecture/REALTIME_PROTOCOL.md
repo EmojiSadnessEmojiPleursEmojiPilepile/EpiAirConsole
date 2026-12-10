@@ -61,7 +61,10 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 |---|---|---|---|
 | `game:select` | Manette (hôte) ou console → Serveur | `{ gameId }` | Hôte ou console seulement (section 9.3) |
 | `game:launch` | Manette (hôte) ou console → Serveur | `{}` | Hôte ou console seulement (section 9.3) |
-| `game:started` | Serveur → tous | `{ gameId, matchId }` | La console charge l'iframe |
+| `game:import` | Manette (hôte) ou console → Serveur | `{ url }` | Lien d'un dépôt GitHub. Le serveur importe la dernière release et choisit le jeu. Réponse : `{ gameId }` ; refus : `import-failed` |
+| `game:load-local` | Manette (hôte) ou console → Serveur | `{ url, manifest? }` | Mode développeur seulement. Adresse locale. La manette envoie `url` seule ; la console ajoute le manifeste qu'elle a lu |
+| `game:local-requested` | Serveur → console | `{ url }` | Demande de la manette de l'hôte : la console lit `manifest.json` du jeu local |
+| `game:started` | Serveur → tous | `{ gameId, matchId, source, url }` | La console charge `url` dans l'iframe. `source` : `platform`, `imported` (bandeau « Jeu non vérifié ») ou `local` (bandeau « Jeu local ») |
 | `game:set-controller` | Console → Serveur | `{ target, layout }` | `target` : `all` ou une liste de `playerId` |
 | `controller:layout` | Serveur → manette | `{ layout }` | Nouvelle disposition |
 | `game:component-state` | Console → Serveur | `{ target, component, state }` | Grise, remet ou met en avant un composant. Le serveur garde l'état dans la disposition |
@@ -175,9 +178,11 @@ Sur la manette, ces actions sont dans le menu d'hôte. Seul l'hôte voit ce menu
 | Mettre en pause, reprendre | `game:pause`, `game:resume` | `in-game` |
 | Quitter la partie (avec confirmation), retour au lobby | `game:quit` | `in-game` ou `results` |
 | Activer le mode développeur | `room:dev-mode` | Tous |
+| Importer un jeu extérieur | `game:import` | `lobby` ou `results` |
+| Charger un jeu local (mode développeur) | `game:load-local` | `lobby` ou `results` |
 | Donner le rôle d'hôte, exclure (manette seulement) | `room:transfer-host`, `room:kick` | `lobby` (transfert) ; tous (exclusion) |
 
-La manette lit la liste des jeux à `GET /games/index.json` : `[{ id, name, players }]`, construite par le serveur à partir des manifestes.
+La manette lit la liste des jeux à `GET /games/index.json` : `[{ id, name, players, source }]`, construite par le serveur à partir des manifestes. `source` vaut `imported` pour un jeu importé.
 
 ## 10. Synchronisation
 - Le serveur est la source de vérité pour l'état du **salon** (`room:state`).
