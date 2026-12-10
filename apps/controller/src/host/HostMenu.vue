@@ -38,6 +38,8 @@ const games = ref<GameIndexEntry[] | null | 'loading'>('loading');
 const confirming = ref<Confirmation | null>(null);
 const message = ref('');
 const failed = ref(false);
+const repoUrl = ref('');
+const localUrl = ref('http://localhost:5175/');
 
 const others = computed(() => props.players.filter((p) => p.playerId !== props.playerId));
 const choosing = computed(() => props.roomState !== 'in-game');
@@ -46,6 +48,21 @@ async function send<T extends HostCommand>(type: T, payload: ClientPayload<T>): 
   const error = await props.run(type, payload);
   failed.value = error !== null;
   message.value = error ?? t.host.done;
+}
+
+async function importGame(): Promise<void> {
+  failed.value = false;
+  message.value = t.host.importing;
+  const error = await props.run('game:import', { url: repoUrl.value.trim() });
+  failed.value = error !== null;
+  message.value = error ?? t.host.imported;
+  if (error === null) games.value = await props.loadGames();
+}
+
+async function loadLocal(): Promise<void> {
+  const error = await props.run('game:load-local', { url: localUrl.value.trim() });
+  failed.value = error !== null;
+  message.value = error ?? t.host.localSent;
 }
 
 async function ask(action: Confirmation['action'], player: PublicPlayer): Promise<void> {
@@ -109,6 +126,7 @@ const dangerKey = keyStyle(0);
           <span>
             {{ localized(game.name) }}
             <span class="muted">({{ t.host.players(game.players.min, game.players.max) }})</span>
+            <span v-if="game.source === 'imported'" class="badge">{{ t.host.unverified }}</span>
           </span>
         </label>
       </fieldset>
@@ -126,7 +144,42 @@ const dangerKey = keyStyle(0);
       </button>
     </section>
 
-    <section v-else :aria-labelledby="`${id}-match`">
+    <section v-if="choosing" :aria-labelledby="`${id}-import`">
+      <h2 :id="`${id}-import`">{{ t.host.importGame }}</h2>
+      <form class="url-form" @submit.prevent="importGame">
+        <label :for="`${id}-repo`" class="url-label">
+          {{ t.host.repoUrl }}
+          <input
+            :id="`${id}-repo`"
+            v-model="repoUrl"
+            class="text-input"
+            type="url"
+            inputmode="url"
+            autocomplete="off"
+            placeholder="https://github.com/…"
+            required
+          />
+        </label>
+        <button class="button" type="submit">{{ t.host.importButton }}</button>
+      </form>
+      <form v-if="devMode" class="url-form" @submit.prevent="loadLocal">
+        <label :for="`${id}-local`" class="url-label">
+          {{ t.host.localUrl }}
+          <input
+            :id="`${id}-local`"
+            v-model="localUrl"
+            class="text-input"
+            type="url"
+            inputmode="url"
+            autocomplete="off"
+            required
+          />
+        </label>
+        <button class="button" type="submit">{{ t.host.localButton }}</button>
+      </form>
+    </section>
+
+    <section v-if="!choosing" :aria-labelledby="`${id}-match`">
       <h2 :id="`${id}-match`">{{ t.host.match }}</h2>
       <button v-if="paused" class="button" type="button" @click="send('game:resume', {})">
         {{ t.host.resume }}
@@ -252,11 +305,32 @@ legend {
 .option:has(input:checked) {
   border-color: var(--focus);
 }
-input {
+.option input {
   width: 1.5rem;
   height: 1.5rem;
   margin: 0;
   accent-color: var(--focus);
+}
+.url-form,
+.url-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.text-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--touch-target-min);
+  padding: 0 0.75rem;
+  border: 2px solid var(--text-muted);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  color: inherit;
+  font: inherit;
+}
+.badge {
+  margin-left: 0.25rem;
+  font-weight: 700;
 }
 .players {
   display: flex;

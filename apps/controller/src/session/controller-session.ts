@@ -29,6 +29,8 @@ import {
 } from './session-storage';
 
 export const SERVER_TIMEOUT_MS = 5000;
+// L'import télécharge l'archive depuis GitHub : le serveur répond plus tard.
+export const IMPORT_TIMEOUT_MS = 60_000;
 export const PING_TIMEOUT_MS = 3000;
 // Avatar unique pour tous : la couleur du joueur le distingue (décision du 2026-12-08).
 export const AVATAR = { type: 'preset', id: 'square' } as const;
@@ -56,6 +58,8 @@ export type ControllerInput = ClientPayload<'controller:input'>;
 export type HostCommand =
   | 'game:select'
   | 'game:launch'
+  | 'game:import'
+  | 'game:load-local'
   | 'game:pause'
   | 'game:resume'
   | 'game:quit'
@@ -202,7 +206,7 @@ export function createControllerSession({
     if (!socket.connected) return t.connection.lost;
     const raw = await later(
       socket.emitWithAck('message', { v: PROTOCOL_VERSION, type, payload }),
-      SERVER_TIMEOUT_MS,
+      type === 'game:import' ? IMPORT_TIMEOUT_MS : SERVER_TIMEOUT_MS,
     );
     if (raw === TIMEOUT) return t.notices.noAnswer;
     const ack = commandAckSchema.safeParse(raw);
