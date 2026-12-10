@@ -29,6 +29,27 @@ export const fr = {
     inGame: 'Partie en cours. La manette arrive.',
     results: 'Partie terminée.',
   },
+  profile: {
+    open: 'Changer d’avatar',
+    close: 'Fermer',
+    shape: 'Avatar',
+    color: 'Couleur',
+    taken: 'pris',
+    // Dans l'ordre des index `shape` et `color` du protocole.
+    shapes: [
+      'carré',
+      'rond',
+      'triangle',
+      'esperluette',
+      'croix',
+      'cœur',
+      'étoile',
+      'point d’interrogation',
+      'pentagone',
+      'arobase',
+    ],
+    colors: ['rouge', 'ambre', 'jaune', 'vert', 'bleu', 'violet', 'rose', 'argent'],
+  },
   chat: {
     title: 'Chat',
     empty: 'Aucun message pour l’instant.',

@@ -383,6 +383,9 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       reply.ok();
     },
 
+    'player:profile': (socket, payload, reply) =>
+      answer(reply, rooms.setProfile(roomOf(socket), dataOf(socket).playerId!, payload)),
+
     // Le texte est déjà filtré par filterPayload.
     'chat:send': (socket, payload, reply) => {
       const room = roomOf(socket);

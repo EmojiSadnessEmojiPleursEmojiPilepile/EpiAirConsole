@@ -73,7 +73,7 @@ export type HostCommand =
   | 'room:kick'
   | 'room:transfer-host';
 // Actions de tous les joueurs au lobby.
-export type PlayerCommand = 'chat:send';
+export type PlayerCommand = 'chat:send' | 'player:profile';
 export type SessionCommand = HostCommand | PlayerCommand;
 type Entry = 'ok' | 'refused' | 'no-answer';
 

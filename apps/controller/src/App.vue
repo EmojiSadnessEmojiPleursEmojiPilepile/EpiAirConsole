@@ -122,6 +122,10 @@ function sendChat(text: string): Promise<string | null> {
   return session.command('chat:send', { text });
 }
 
+function sendProfile(profile: { color?: number; shape?: number }): Promise<string | null> {
+  return session.command('player:profile', profile);
+}
+
 watch(accessibility, (options) => applyAccessibility(options, document.documentElement), {
   immediate: true,
 });
@@ -299,6 +303,7 @@ onUnmounted(() => {
         :dev-mode="devMode"
         :chat="chat"
         :send-chat="sendChat"
+        :send-profile="sendProfile"
         @dev-mode="setDevMode"
       />
 

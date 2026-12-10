@@ -13,6 +13,8 @@ import {
   localeSchema,
   nicknameSchema,
   avatarSchema,
+  playerColorSchema,
+  playerShapeSchema,
   publicPlayerSchema,
   roomCodeSchema,
   roomStateSchema,
@@ -71,6 +73,11 @@ export const clientMessages = {
   'game:crashed': z.object({ reason: z.string().max(REASON_MAX_LENGTH) }),
   'player:accessibility': z.object({ options: accessibilityOptionsSchema }),
   'chat:send': z.object({ text: z.string().trim().min(1).max(CHAT_MESSAGE_MAX_LENGTH) }),
+  // Au lobby : nouvelle couleur et/ou nouvel avatar (forme), s'ils sont libres.
+  'player:profile': z.object({
+    color: playerColorSchema.optional(),
+    shape: playerShapeSchema.optional(),
+  }),
   // rtt : dernier aller-retour mesuré par le client, en millisecondes.
   'net:ping': z.object({ clientTime: timestampSchema, rtt: durationSchema.optional() }),
 } as const;
@@ -164,6 +171,7 @@ export const controllerMessageTypes: readonly ClientMessageType[] = [
   'controller:input',
   'player:accessibility',
   'chat:send',
+  'player:profile',
   'net:ping',
 ];
 export type ServerMessageType = keyof typeof serverMessages;

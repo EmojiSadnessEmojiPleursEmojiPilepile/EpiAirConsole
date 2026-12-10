@@ -3,6 +3,7 @@ import type { PublicPlayer, ServerPayload } from '@capslock/protocol';
 import { computed } from 'vue';
 import ChatPanel from '../components/ChatPanel.vue';
 import PlayerAvatar from '../components/PlayerAvatar.vue';
+import ProfilePicker from '../components/ProfilePicker.vue';
 import DevModeSwitch from '../host/DevModeSwitch.vue';
 import { t } from '../i18n/fr';
 import type { ChatEntry } from '../session/controller-session';
@@ -15,6 +16,7 @@ const props = defineProps<{
   devMode: boolean;
   chat: ChatEntry[];
   sendChat: (text: string) => Promise<string | null>;
+  sendProfile: (profile: { color?: number; shape?: number }) => Promise<string | null>;
 }>();
 const emit = defineEmits<{ 'dev-mode': [enabled: boolean] }>();
 
@@ -42,6 +44,12 @@ const status = computed(() => {
       <PlayerAvatar :color="me.color" :shape="me.shape" />
       <p class="me-name">{{ me.nickname }}</p>
     </div>
+    <ProfilePicker
+      v-if="me && roomState !== 'in-game'"
+      :me="me"
+      :players="players"
+      :send="sendProfile"
+    />
     <template v-if="playerId !== null && playerId === hostPlayerId">
       <p>{{ t.lobby.youAreHost }}</p>
       <DevModeSwitch :enabled="devMode" @change="emit('dev-mode', $event)" />

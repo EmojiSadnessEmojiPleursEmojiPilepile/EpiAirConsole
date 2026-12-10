@@ -12,6 +12,7 @@ import { useConsoleRoom } from '../composables/useConsoleRoom';
 import { useLatency } from '../devtools/latency';
 import { useMessageLog, type LogLayer, type Traffic } from '../devtools/message-log';
 import { useLobby } from '../composables/useLobby';
+import { avatarSrcset } from '../avatar';
 import { controllerJoinUrl } from '../join-url';
 import type { DisplayedMessage } from '../types';
 
@@ -144,6 +145,7 @@ const joinUrl = computed(() =>
       </h2>
       <div class="chips">
         <span v-for="p in players" :key="p.playerId" class="chip">
+          <img class="chip-avatar" alt="" :srcset="avatarSrcset(p.shape, p.color)" />
           {{ p.nickname }}<span v-if="p.playerId === hostPlayerId"> (hôte)</span>
           <span v-if="p.simulated" class="badge">Simulée</span>
         </span>
@@ -293,8 +295,15 @@ h2 {
   width: calc(100% - 340px);
 }
 .chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   background: #23294a;
-  padding: 6px 12px;
+  padding: 6px 12px 6px 6px;
   border-radius: 16px;
+}
+.chip-avatar {
+  width: 28px;
+  height: 28px;
 }
 </style>
