@@ -26,7 +26,19 @@ const players = [
 
 function setup(roomState: 'lobby' | 'in-game' | 'results' = 'lobby', hostPlayerId = 'p1') {
   return mount(LobbyView, {
-    props: { players: [...players], playerId: 'p1', hostPlayerId, roomState, devMode: false },
+    props: {
+      players: [...players],
+      playerId: 'p1',
+      hostPlayerId,
+      roomState,
+      devMode: false,
+      chat: [],
+      sendChat: () => Promise.resolve(null),
+      sendProfile: () => Promise.resolve(null),
+      currentGameId: null,
+      proposals: [],
+      run: () => Promise.resolve(null),
+    },
   });
 }
 
