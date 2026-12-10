@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   'room-full',
   'invalid-state',
   'nickname-rejected',
+  'import-failed',
   'timeout',
   'internal',
 ] as const;

@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { MAX_PLAYERS, componentKindSchema, localizedTextSchema, slugSchema } from './common.ts';
+import { gameSourceSchema } from './external-games.ts';
 
 export const MANIFEST_DESCRIPTION_MAX_LENGTH = 500;
 export const MAX_DURATION_MINUTES = 120;
 export const MAX_ACHIEVEMENTS = 50;
 
-const semverSchema = z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+export const semverSchema = z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
 
 // Chemin dans le dossier du jeu : pas de chemin absolu, pas de « .. », pas d'adresse.
 const relativePathSchema = z
@@ -64,12 +65,23 @@ export type Manifest = z.infer<typeof manifestSchema>;
 
 // Liste des jeux servie par GET /games/index.json : la manette de l'hôte y choisit le jeu.
 export const GAME_INDEX_PATH = '/games/index.json';
-export const gameIndexEntrySchema = manifestSchema.pick({ id: true, name: true, players: true });
+// source : 'imported' pour un jeu importé, non vérifié par l'équipe.
+export const gameIndexEntrySchema = manifestSchema
+  .pick({ id: true, name: true, players: true })
+  .extend({ source: gameSourceSchema.exclude(['local']) });
 export const gameIndexSchema = z.array(gameIndexEntrySchema);
 export type GameIndexEntry = z.infer<typeof gameIndexEntrySchema>;
 
-export function toGameIndex(manifests: Iterable<Manifest>): GameIndexEntry[] {
+export function toGameIndex(
+  manifests: Iterable<Manifest>,
+  imported: ReadonlySet<string> = new Set(),
+): GameIndexEntry[] {
   return [...manifests]
-    .map(({ id, name, players }) => ({ id, name, players }))
+    .map(({ id, name, players }) => ({
+      id,
+      name,
+      players,
+      source: imported.has(id) ? ('imported' as const) : ('platform' as const),
+    }))
     .sort((a, b) => a.id.localeCompare(b.id));
 }

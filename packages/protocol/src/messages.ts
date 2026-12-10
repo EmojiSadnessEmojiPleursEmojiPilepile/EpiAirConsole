@@ -19,6 +19,8 @@ import {
   timestampSchema,
 } from './common.ts';
 import { protocolErrorSchema } from './errors.ts';
+import { gameSourceSchema, githubRepoUrlSchema, localGameUrlSchema } from './external-games.ts';
+import { manifestSchema } from './manifest.ts';
 
 const empty = z.object({});
 const playerRef = z.object({ playerId: idSchema });
@@ -40,6 +42,10 @@ export const clientMessages = {
   'room:dev-mode': z.object({ enabled: z.boolean() }),
   'game:select': z.object({ gameId: slugSchema }),
   'game:launch': empty,
+  // Import d'un jeu extérieur depuis la release d'un dépôt GitHub (ADR-0017).
+  'game:import': z.object({ url: githubRepoUrlSchema }),
+  // Jeu local (ADR-0021) : la manette de l'hôte envoie l'adresse, la console ajoute le manifeste lu.
+  'game:load-local': z.object({ url: localGameUrlSchema, manifest: manifestSchema.optional() }),
   'game:set-controller': z.object({ target: targetSchema, layout: layoutSchema }),
   // Grise, remet ou met en avant un composant sans renvoyer la disposition.
   'game:component-state': z.object({
@@ -91,7 +97,15 @@ export const serverMessages = {
   }),
   'room:host-changed': z.object({ hostPlayerId: idSchema }),
   'room:closed': z.object({ reason: z.enum(['inactive', 'console-gone']) }),
-  'game:started': z.object({ gameId: slugSchema, matchId: idSchema }),
+  // url : page du jeu pour l'iframe de la console ; source : bandeau « non vérifié » ou « local ».
+  'game:started': z.object({
+    gameId: slugSchema,
+    matchId: idSchema,
+    source: gameSourceSchema,
+    url: z.string().max(400),
+  }),
+  // Demande de l'hôte depuis sa manette : la console lit le manifeste du jeu local.
+  'game:local-requested': z.object({ url: localGameUrlSchema }),
   'controller:layout': z.object({ layout: layoutSchema }),
   'game:input': controllerInputSchema.extend({ playerId: idSchema, t: timestampSchema }),
   'controller:private': z.object({ component: slugSchema, value: z.unknown() }),
@@ -115,6 +129,7 @@ export const responses = {
   'room:join': sessionResponse,
   'room:resume': sessionResponse,
   'room:resume-console': z.object({}),
+  'game:import': z.object({ gameId: slugSchema }),
 } as const;
 
 export type ClientMessageType = keyof typeof clientMessages;
@@ -126,6 +141,8 @@ export const consoleMessageTypes: readonly ClientMessageType[] = [
   'room:dev-mode',
   'game:select',
   'game:launch',
+  'game:import',
+  'game:load-local',
   'game:set-controller',
   'game:component-state',
   'game:private',
@@ -149,6 +166,8 @@ export const controllerMessageTypes: readonly ClientMessageType[] = [
   'room:dev-mode',
   'game:select',
   'game:launch',
+  'game:import',
+  'game:load-local',
   'game:pause',
   'game:resume',
   'game:quit',
