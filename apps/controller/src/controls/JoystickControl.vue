@@ -18,7 +18,8 @@ const sender = createContinuousSender((vector) => emit('input', 'move', vector),
 // Au repos au centre : un toucher sous le seuil n'envoie rien.
 sender.reset([0, 0]);
 const held = new Set<Direction>();
-let dragging = false;
+// Point où le doigt s'est posé et rayon de la base : le joystick part de ce point, pas du centre.
+let origin: { x: number; y: number; radius: number } | null = null;
 
 function move(vector: Vector): void {
   knob.value = vector;
@@ -31,28 +32,28 @@ function release(): void {
   emit('input', 'release');
 }
 
-// Position du doigt par rapport au centre, ramenée dans le cercle unité.
-function vectorFrom(event: PointerEvent): Vector {
-  const box = (event.currentTarget as Element).getBoundingClientRect();
-  const x = (event.clientX - box.left - box.width / 2) / (box.width / 2);
-  const y = (event.clientY - box.top - box.height / 2) / (box.height / 2);
+// Déplacement du doigt depuis son point de départ, ramené dans le cercle unité.
+function vectorFrom(event: PointerEvent, from: NonNullable<typeof origin>): Vector {
+  const x = (event.clientX - from.x) / from.radius;
+  const y = (event.clientY - from.y) / from.radius;
   const length = Math.hypot(x, y);
   return length > 1 ? [x / length, y / length] : [x, y];
 }
 
+// Le joystick reste au centre là où le doigt se pose, puis suit son déplacement.
 function onPointerDown(event: PointerEvent): void {
-  dragging = true;
+  const box = (event.currentTarget as Element).getBoundingClientRect();
+  origin = { x: event.clientX, y: event.clientY, radius: box.width / 2 || 1 };
   (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
-  move(vectorFrom(event));
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (dragging) move(vectorFrom(event));
+  if (origin) move(vectorFrom(event, origin));
 }
 
 function onPointerEnd(): void {
-  if (!dragging) return;
-  dragging = false;
+  if (!origin) return;
+  origin = null;
   sender.flush();
   release();
 }
