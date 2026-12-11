@@ -290,6 +290,7 @@ onUnmounted(() => {
           :screen="screenOrientation"
           :players="players"
           :player-id="playerId"
+          :gesture-buttons="accessibility.gestureButtons"
           @input="session.sendInput"
         />
       </template>

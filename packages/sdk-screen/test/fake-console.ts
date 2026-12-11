@@ -8,6 +8,7 @@ const options = {
   soundCaptions: false,
   noFlashing: false,
   noVibration: false,
+  gestureButtons: false,
 } as const;
 
 export const player = {

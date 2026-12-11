@@ -50,6 +50,7 @@ describe("menu des options d'accessibilité", () => {
     ['Sous-titres des sons', 'soundCaptions'],
     ['Sans clignotement', 'noFlashing'],
     ['Sans vibration', 'noVibration'],
+    ['Boutons à la place des gestes', 'gestureButtons'],
   ] as const)('active « %s »', async (name, key) => {
     wrapper = setup();
     const checkbox = control(name);

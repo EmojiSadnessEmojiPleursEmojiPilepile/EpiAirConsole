@@ -1,22 +1,61 @@
 <script setup lang="ts">
-import type { Component } from '@capslock/protocol';
-import { onBeforeUnmount, useId } from 'vue';
+import type { Component, SwipeDirection } from '@capslock/protocol';
+import { computed, inject, onBeforeUnmount } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { GESTURE_BUTTONS } from '../layout/gesture-buttons';
 import { frameStyle } from '../skin';
 import { createContinuousSender, type Vector } from './continuous-sender';
-import type { Direction } from './directions';
 
-defineProps<{ component: Extract<Component, { kind: 'touchpad' }> }>();
+const props = defineProps<{ component: Extract<Component, { kind: 'touchpad' }> }>();
 const emit = defineEmits<{
-  input: [kind: 'start' | 'move' | 'end' | 'swipe', data?: Vector | Direction];
+  input: [kind: 'start' | 'move' | 'end' | 'swipe', data?: Vector | SwipeDirection];
 }>();
 
-// Un balayage : un geste court et assez long, dans la direction du plus grand déplacement.
+// Un balayage : un geste court et assez long, dans le plus proche des 8 secteurs de 45°.
 const SWIPE_MAX_MS = 600;
 const SWIPE_MIN_DISTANCE = 0.2;
-const SWIPES: Direction[] = ['up', 'down', 'left', 'right'];
+// Secteurs dans le sens des aiguilles d'une montre depuis la droite (axe y vers le bas).
+const SECTORS: SwipeDirection[] = [
+  'right',
+  'down-right',
+  'down',
+  'down-left',
+  'left',
+  'up-left',
+  'up',
+  'up-right',
+];
+// Grille 3 × 3 de l'option d'accessibilité, lue ligne par ligne ; null : le toucher au centre.
+const GRID: (SwipeDirection | null)[] = [
+  'up-left',
+  'up',
+  'up-right',
+  'left',
+  null,
+  'right',
+  'down-left',
+  'down',
+  'down-right',
+];
+// Flèche vers le haut avec une tige : lisible une fois tournée en diagonale (carré de 24 × 24).
+const ARROW = '12,2 21,11 15,11 15,22 9,22 9,11 3,11';
+// Rotation de la flèche « haut » pour chaque direction.
+const ROTATIONS: Record<SwipeDirection, number> = {
+  up: 0,
+  'up-right': 45,
+  right: 90,
+  'down-right': 135,
+  down: 180,
+  'down-left': 225,
+  left: 270,
+  'up-left': 315,
+};
 
-const id = useId();
+const gestureButtons = inject(
+  GESTURE_BUTTONS,
+  computed(() => false),
+);
+const label = computed(() => localized(props.component.label));
 const sender = createContinuousSender((point) => emit('input', 'move', point));
 let gesture: { start: Vector; last: Vector; startedAt: number } | null = null;
 
@@ -29,12 +68,12 @@ function pointOf(event: PointerEvent): Vector {
   ];
 }
 
-function swipeOf(from: Vector, to: Vector): Direction | null {
+function swipeOf(from: Vector, to: Vector): SwipeDirection | null {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN_DISTANCE) return null;
-  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
-  return dy > 0 ? 'down' : 'up';
+  if (Math.hypot(dx, dy) < SWIPE_MIN_DISTANCE) return null;
+  const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  return SECTORS[(sector + 8) % 8]!;
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -76,10 +115,42 @@ onBeforeUnmount(() => sender.reset());
 </script>
 
 <template>
-  <div role="group" class="touchpad-control" :aria-label="localized(component.label)">
-    <!-- Zone pour le doigt ; les boutons des gestes en dessous en sont l'alternative. -->
+  <div role="group" class="touchpad-control" :aria-label="label">
+    <!-- Option d'accessibilité : un bouton par direction à la place des gestes. -->
+    <div v-if="gestureButtons" class="gesture-grid" data-testid="touchpad-buttons">
+      <template v-for="direction in GRID" :key="direction ?? 'tap'">
+        <button
+          v-if="direction"
+          class="gesture button"
+          type="button"
+          :aria-label="t.controls.swipe[direction]"
+          @click="emit('input', 'swipe', direction)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            :style="{ transform: `rotate(${ROTATIONS[direction]}deg)` }"
+          >
+            <polygon :points="ARROW" />
+          </svg>
+        </button>
+        <button
+          v-else
+          class="gesture button"
+          type="button"
+          :aria-label="t.controls.tap"
+          @click="tap"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="6" />
+          </svg>
+        </button>
+      </template>
+    </div>
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
     <div
+      v-else
       class="area frame-skin"
       :style="frameStyle('touchpad', component.accent ?? 0)"
       data-testid="touchpad-area"
@@ -88,19 +159,6 @@ onBeforeUnmount(() => sender.reset());
       @pointerup="onPointerEnd"
       @pointercancel="onPointerEnd"
     ></div>
-    <div class="gestures" role="group" :aria-labelledby="`${id}-gestures`">
-      <span :id="`${id}-gestures`" class="visually-hidden">{{ t.controls.gestures }}</span>
-      <button
-        v-for="swipe in SWIPES"
-        :key="swipe"
-        class="gesture button"
-        type="button"
-        @click="emit('input', 'swipe', swipe)"
-      >
-        {{ t.controls.swipe[swipe] }}
-      </button>
-      <button class="gesture button" type="button" @click="tap">{{ t.controls.tap }}</button>
-    </div>
   </div>
 </template>
 
@@ -108,9 +166,6 @@ onBeforeUnmount(() => sender.reset());
 .touchpad-control {
   width: clamp(12rem, 45vmin, 20rem);
   max-width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
 }
 .area {
   aspect-ratio: 4 / 3;
@@ -118,14 +173,20 @@ onBeforeUnmount(() => sender.reset());
   user-select: none;
   -webkit-user-select: none;
 }
-.gestures {
-  display: flex;
-  flex-wrap: wrap;
+.gesture-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(var(--touch-target-min), 1fr));
   gap: 0.375rem;
 }
 .gesture {
   --ks: var(--touch-target-min);
-  flex: 1 1 auto;
-  font-size: 0.875rem;
+  width: 100%;
+  min-height: var(--touch-target-min);
+  padding: 0.25rem;
+}
+svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
 }
 </style>

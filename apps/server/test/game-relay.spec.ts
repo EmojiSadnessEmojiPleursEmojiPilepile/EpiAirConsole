@@ -27,6 +27,7 @@ const accessibility = {
   soundCaptions: false,
   noFlashing: false,
   noVibration: false,
+  gestureButtons: false,
 };
 
 beforeEach(async () => {

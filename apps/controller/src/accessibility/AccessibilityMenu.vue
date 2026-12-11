@@ -17,7 +17,13 @@ const emit = defineEmits<{
 
 const COLORBLIND_MODES = ['none', 'protanopia', 'deuteranopia', 'tritanopia'] as const;
 const TEXT_SIZES = ['normal', 'large', 'x-large'] as const;
-const SWITCHES = ['slowMode', 'soundCaptions', 'noFlashing', 'noVibration'] as const;
+const SWITCHES = [
+  'slowMode',
+  'soundCaptions',
+  'noFlashing',
+  'noVibration',
+  'gestureButtons',
+] as const;
 
 const id = useId();
 const title = useTemplateRef<HTMLHeadingElement>('title');
