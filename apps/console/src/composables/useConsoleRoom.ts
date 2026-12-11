@@ -20,6 +20,7 @@ import { buildGameState, toAck } from '../game/game-state';
 import { readLocalManifest } from '../game/local-game';
 
 type RoomState = ServerPayload<'room:state'>['state'];
+type Proposal = ServerPayload<'room:state'>['proposals'][number];
 
 const SERVER_TIMEOUT_MS = 5000;
 // L'import télécharge l'archive depuis GitHub : le serveur répond plus tard.
@@ -53,6 +54,8 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
   const hostPlayerId = ref<string | null>(null);
   const devMode = ref(false);
   const roomState = ref<RoomState>('lobby');
+  const currentGameId = ref<string | null>(null);
+  const proposals = ref<Proposal[]>([]);
   // Dernier aller-retour console ↔ serveur, en millisecondes (protocole temps réel, section 7).
   const rtt = ref<number | null>(null);
   let pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -183,6 +186,8 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
       hostPlayerId.value = message.payload.hostPlayerId;
       devMode.value = message.payload.devMode;
       roomState.value = message.payload.state;
+      currentGameId.value = message.payload.currentGameId;
+      proposals.value = message.payload.proposals;
       if (message.payload.state !== 'in-game') currentGame.value = null;
     } else if (message.type === 'game:started') {
       currentGame.value = message.payload;
@@ -199,6 +204,8 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
       hostPlayerId.value = null;
       devMode.value = false;
       roomState.value = 'lobby';
+      currentGameId.value = null;
+      proposals.value = [];
       currentGame.value = null;
       accessibility.clear();
       sessionStorage.removeItem(CONSOLE_STORAGE_KEY);
@@ -219,6 +226,8 @@ export function useConsoleRoom({ onTraffic }: ConsoleRoomOptions = {}) {
     hostPlayerId,
     devMode,
     roomState,
+    currentGameId,
+    proposals,
     rtt,
     error,
     currentGame,

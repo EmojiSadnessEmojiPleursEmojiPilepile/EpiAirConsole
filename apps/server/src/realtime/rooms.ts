@@ -56,6 +56,8 @@ export interface Room {
   players: PlayerSession[];
   state: RoomState;
   currentGameId: string | null;
+  // Jeu proposé par chaque joueur au lobby.
+  proposals: Map<string, string>;
   matchId: string | null;
   paused: boolean;
   // Mode développeur de la console : simulateur, journal, latence (ADR-0020).
@@ -141,6 +143,7 @@ export class RoomManager {
       players: [],
       state: 'lobby',
       currentGameId: null,
+      proposals: new Map(),
       matchId: null,
       paused: false,
       devMode: false,
@@ -225,6 +228,7 @@ export class RoomManager {
     if (index === -1) return;
     room.players.splice(index, 1);
     room.layouts.delete(playerId);
+    room.proposals.delete(playerId);
     this.cancel(room, graceKey(playerId));
     this.notify(room, { to: 'room' }, 'room:player-left', { playerId, reason });
     if (room.hostPlayerId === playerId) {
@@ -265,6 +269,30 @@ export class RoomManager {
     return { ok: true, value: null };
   }
 
+  // Au lobby seulement : la couleur et la forme restent uniques dans le salon.
+  setProfile(
+    room: Room,
+    playerId: string,
+    profile: { color?: number; shape?: number },
+  ): Result<null> {
+    if (room.state === 'in-game') {
+      return fail('invalid-state', 'Change ton avatar entre deux parties.');
+    }
+    const player = room.players.find((p) => p.playerId === playerId);
+    if (!player) return fail('unauthorized', 'Tu ne fais plus partie de ce salon.');
+    const others = room.players.filter((p) => p !== player);
+    if (profile.color !== undefined && others.some((p) => p.color === profile.color)) {
+      return fail('invalid-state', 'Cette couleur est déjà prise.');
+    }
+    if (profile.shape !== undefined && others.some((p) => p.shape === profile.shape)) {
+      return fail('invalid-state', 'Cet avatar est déjà pris.');
+    }
+    player.color = profile.color ?? player.color;
+    player.shape = profile.shape ?? player.shape;
+    this.broadcastState(room);
+    return { ok: true, value: null };
+  }
+
   disconnectConsole(room: Room): void {
     room.consoleConnected = false;
     this.schedule(room, CONSOLE_KEY, this.timings.consoleGraceMs, () =>
@@ -295,6 +323,7 @@ export class RoomManager {
       hostPlayerId: room.hostPlayerId,
       state: room.state,
       currentGameId: room.currentGameId,
+      proposals: [...room.proposals].map(([playerId, gameId]) => ({ playerId, gameId })),
       paused: room.paused,
       devMode: room.devMode,
     });

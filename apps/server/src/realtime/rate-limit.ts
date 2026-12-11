@@ -2,6 +2,9 @@ const MINUTE_MS = 60_000;
 
 export const ROOM_CREATE_LIMIT = 5;
 export const ROOM_JOIN_FAILURE_LIMIT = 10;
+// Chat du salon : messages par joueur sur une fenêtre de 10 secondes.
+export const CHAT_LIMIT = 5;
+export const CHAT_WINDOW_MS = 10_000;
 
 // Compte les événements d'une clé (adresse IP) sur une fenêtre glissante.
 export class SlidingWindowLimiter {

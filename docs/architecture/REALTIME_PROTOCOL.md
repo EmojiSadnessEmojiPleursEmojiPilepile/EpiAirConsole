@@ -48,7 +48,7 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `room:kick` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement |
 | `room:transfer-host` | Manette (hôte) → Serveur | `{ playerId }` | Hôte seulement, salon à l'état `lobby`, joueur cible connecté |
 | `room:dev-mode` | Console ou manette (hôte) → Serveur | `{ enabled }` | Active ou coupe le mode développeur. Hôte seulement sur la manette. Le serveur diffuse `room:state`. |
-| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId, paused, devMode }` | État complet, envoyé après chaque changement. `paused` vaut `true` pendant une pause. `devMode` vaut `true` quand le mode développeur est actif. |
+| `room:state` | Serveur → tous | `{ players, hostPlayerId, state, currentGameId, proposals, paused, devMode }` | État complet, envoyé après chaque changement. `proposals` : jeux proposés au lobby, `[{ playerId, gameId }]` (section 4.5). `paused` vaut `true` pendant une pause. `devMode` vaut `true` quand le mode développeur est actif. |
 | `room:player-joined` | Serveur → tous | `{ player }` | — |
 | `room:player-disconnected` | Serveur → tous | `{ playerId }` | Début du délai de grâce |
 | `room:player-resumed` | Serveur → tous | `{ playerId }` | — |
@@ -96,6 +96,16 @@ Réponses aux demandes : accusé de réception Socket.IO, au format `{ "ok": tru
 | `net:latency` | Serveur → console | `{ playerId, rtt, serverMs }` (mode développeur seulement) |
 | `error` | Serveur → Client | `{ code, message }` |
 
+### 4.5 Lobby
+| Type | Sens | Payload (résumé) | Remarques |
+|---|---|---|---|
+| `chat:send` | Manette → Serveur | `{ text }` | 200 caractères au plus. Refusé pendant une partie. 5 messages par joueur sur 10 secondes au plus |
+| `chat:message` | Serveur → tous | `{ messageId, playerId, text, t }` | Texte déjà filtré. Le serveur ne garde pas d'historique |
+| `player:profile` | Manette → Serveur | `{ color?, shape? }` | Nouvelle couleur ou nouvel avatar (forme). Refusé pendant une partie, ou si un autre joueur a déjà ce choix. Le serveur diffuse `room:state` |
+| `game:propose` | Manette → Serveur | `{ gameId }` | Propose un jeu à l'hôte. `null` retire la proposition. Une proposition par joueur. Refusé pendant une partie |
+
+Le serveur vide les propositions au lancement d'une partie. Il retire la proposition d'un joueur qui quitte le salon.
+
 ## 5. Validation par le serveur
 Chaque message entrant passe ces étapes, dans l'ordre (voir [ADR-0008](../adr/ADR-0008-authority-split.md)) :
 1. Limitation de débit (30 messages/s par joueur, rafale tolérée **proposée** : 10).
@@ -103,7 +113,7 @@ Chaque message entrant passe ces étapes, dans l'ordre (voir [ADR-0008](../adr/A
 3. Schéma Zod du `type`.
 4. Droits : session valide, joueur non exclu, rôle hôte si nécessaire, rôle console si nécessaire.
 5. Cohérence avec l'état : salon dans le bon état ; composant présent dans la disposition actuelle du joueur et non grisé ; c'est son tour si le service de tours est actif ; pour `game:set-controller`, chaque type de composant est déclaré dans `controllerComponents` du manifeste.
-6. Filtrage des textes (pseudos, saisies de texte).
+6. Filtrage des textes (pseudos, saisies de texte, messages du chat).
 
 Un message refusé reçoit `error` et n'est jamais transmis.
 

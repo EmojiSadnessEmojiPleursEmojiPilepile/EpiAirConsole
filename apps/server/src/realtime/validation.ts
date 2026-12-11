@@ -130,6 +130,12 @@ export function filterPayload<T extends ClientMessageType>(
     if (!result.ok) return { ok: false, error: refuse('nickname-rejected', result.message) };
     return { ok: true, payload: { ...join, nickname: result.nickname } as ClientPayload<T> };
   }
+  if (type === 'chat:send') {
+    const text = filterGameText((payload as ClientPayload<'chat:send'>).text);
+    if (text === null)
+      return { ok: false, error: refuse('invalid-payload', 'Le message est vide.') };
+    return { ok: true, payload: { text } as ClientPayload<T> };
+  }
   if (type !== 'controller:input' || !sender.room || sender.playerId === undefined) {
     return { ok: true, payload };
   }

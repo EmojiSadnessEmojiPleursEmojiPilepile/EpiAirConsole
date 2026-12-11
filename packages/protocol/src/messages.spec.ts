@@ -53,6 +53,7 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
   'room:transfer-host': { valid: { playerId: 'p2' }, invalid: {} },
   'room:dev-mode': { valid: { enabled: true }, invalid: { enabled: 'oui' } },
   'game:select': { valid: { gameId: 'demo-game' }, invalid: { gameId: 'Demo Game' } },
+  'game:propose': { valid: { gameId: null }, invalid: { gameId: 'Demo Game' } },
   'game:launch': { valid: {}, invalid: 'go' },
   'game:import': {
     valid: { url: 'https://github.com/org/emoji-arc' },
@@ -99,6 +100,8 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
     valid: { options: accessibility },
     invalid: { options: { ...accessibility, textSize: 'huge' } },
   },
+  'chat:send': { valid: { text: ' Salut ! ' }, invalid: { text: 'x'.repeat(201) } },
+  'player:profile': { valid: { color: 3, shape: 9 }, invalid: { color: 8 } },
   'net:ping': { valid: { clientTime: 1000, rtt: 12.5 }, invalid: { clientTime: 1000, rtt: -1 } },
 };
 
@@ -109,6 +112,7 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
       hostPlayerId: 'p1',
       state: 'lobby',
       currentGameId: null,
+      proposals: [{ playerId: 'p1', gameId: 'demo' }],
       paused: false,
       devMode: false,
     },
@@ -117,11 +121,16 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
       hostPlayerId: 'p1',
       state: 'paused',
       currentGameId: null,
+      proposals: [],
       paused: false,
       devMode: false,
     },
   },
   'room:player-joined': { valid: { player }, invalid: { player: { ...player, color: 8 } } },
+  'chat:message': {
+    valid: { messageId: 'm1', playerId: 'p1', text: 'Salut !', t: 1234 },
+    invalid: { messageId: 'm1', playerId: 'p1', text: '', t: 1234 },
+  },
   'room:player-disconnected': { valid: { playerId: 'p1' }, invalid: {} },
   'room:player-resumed': { valid: { playerId: 'p1' }, invalid: { playerId: null } },
   'room:player-left': {

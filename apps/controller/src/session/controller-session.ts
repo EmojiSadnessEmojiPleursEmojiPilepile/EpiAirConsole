@@ -54,6 +54,16 @@ export interface SessionSocket {
 export type SessionPhase = 'join' | 'joining' | 'resuming' | 'joined' | 'replaced';
 type RoomState = ServerPayload<'room:state'>['state'];
 export type ControllerInput = ClientPayload<'controller:input'>;
+// Message du chat, avec l'auteur tel qu'il était à l'envoi : il reste lisible après son départ.
+export interface ChatEntry {
+  messageId: string;
+  playerId: string;
+  nickname: string;
+  color: number;
+  shape: number;
+  text: string;
+}
+export const CHAT_HISTORY_LENGTH = 50;
 // Commandes du menu d'hôte (protocole temps réel, section 9.3).
 export type HostCommand =
   | 'game:select'
@@ -66,6 +76,10 @@ export type HostCommand =
   | 'room:dev-mode'
   | 'room:kick'
   | 'room:transfer-host';
+// Actions de tous les joueurs au lobby.
+export type PlayerCommand = 'chat:send' | 'player:profile' | 'game:propose';
+export type Proposal = ServerPayload<'room:state'>['proposals'][number];
+export type SessionCommand = HostCommand | PlayerCommand;
 type Entry = 'ok' | 'refused' | 'no-answer';
 
 export interface SessionOptions {
@@ -114,11 +128,13 @@ export function createControllerSession({
   const hostPlayerId = ref<string | null>(null);
   const roomState = ref<RoomState>('lobby');
   const currentGameId = ref<string | null>(null);
+  const proposals = ref<Proposal[]>([]);
   const paused = ref(false);
   const devMode = ref(false);
   const layout = ref<Layout | null>(null);
   // Valeurs des composants d'affichage, envoyées par le jeu (message privé).
   const privateValues = ref<Record<string, unknown>>({});
+  const chat = ref<ChatEntry[]>([]);
   const accessibility = ref<AccessibilityOptions>(readAccessibility(preferences));
   const error = ref('');
   const notice = ref('');
@@ -199,7 +215,7 @@ export function createControllerSession({
   }
 
   // Renvoie null si le serveur accepte, sinon le message à afficher.
-  async function command<T extends HostCommand>(
+  async function command<T extends SessionCommand>(
     type: T,
     payload: ClientPayload<T>,
   ): Promise<string | null> {
@@ -237,8 +253,10 @@ export function createControllerSession({
     hostPlayerId.value = null;
     roomState.value = 'lobby';
     currentGameId.value = null;
+    proposals.value = [];
     paused.value = false;
     devMode.value = false;
+    chat.value = [];
     setLayout(null);
     phase.value = 'join';
     notice.value = message;
@@ -288,6 +306,7 @@ export function createControllerSession({
         hostPlayerId.value = message.payload.hostPlayerId;
         roomState.value = message.payload.state;
         currentGameId.value = message.payload.currentGameId;
+        proposals.value = message.payload.proposals;
         paused.value = message.payload.paused;
         devMode.value = message.payload.devMode;
         if (message.payload.state !== 'in-game') setLayout(null);
@@ -310,6 +329,15 @@ export function createControllerSession({
       case 'controller:haptics':
         onHaptics?.(message.payload.pattern);
         break;
+      case 'chat:message': {
+        const author = players.value.find((p) => p.playerId === message.payload.playerId);
+        if (!author) break;
+        const { messageId, playerId: authorId, text } = message.payload;
+        const { nickname, color, shape } = author;
+        const entry = { messageId, playerId: authorId, nickname, color, shape, text };
+        chat.value = [...chat.value, entry].slice(-CHAT_HISTORY_LENGTH);
+        break;
+      }
       case 'room:host-changed':
         hostPlayerId.value = message.payload.hostPlayerId;
         break;
@@ -409,10 +437,12 @@ export function createControllerSession({
     hostPlayerId,
     roomState,
     currentGameId,
+    proposals,
     paused,
     devMode,
     layout,
     privateValues,
+    chat,
     accessibility,
     error,
     notice,
