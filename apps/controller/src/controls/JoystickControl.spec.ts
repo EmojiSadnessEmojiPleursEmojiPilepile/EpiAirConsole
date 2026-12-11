@@ -1,13 +1,16 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { computed } from 'vue';
+import { GESTURE_BUTTONS } from '../layout/gesture-buttons';
 import JoystickControl from './JoystickControl.vue';
 import { giveBox } from './test-box';
 
-function setup() {
+function setup(gestureButtons = false) {
   const wrapper = mount(JoystickControl, {
     props: {
       component: { id: 'aim', kind: 'joystick', label: { fr: 'Viser', en: 'Aim' } },
     },
+    global: { provide: { [GESTURE_BUTTONS as symbol]: computed(() => gestureButtons) } },
   });
   const base = wrapper.get('[data-testid="joystick-base"]');
   giveBox(base);
@@ -17,6 +20,15 @@ function setup() {
 }
 
 describe('joystick', () => {
+  it.each([
+    [false, true],
+    [true, false],
+  ])('avec l’option des boutons à %s, cache les flèches au toucher : %s', (option, hidden) => {
+    const { wrapper } = setup(option);
+    expect(wrapper.get('[role="group"]').classes('edges-hidden')).toBe(hidden);
+    expect(wrapper.findAll('button')).toHaveLength(4);
+  });
+
   it('est un groupe nommé avec quatre boutons sur le bord', () => {
     const { wrapper } = setup();
     expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Viser');
