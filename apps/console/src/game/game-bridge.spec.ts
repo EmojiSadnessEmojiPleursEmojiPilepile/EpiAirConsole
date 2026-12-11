@@ -401,6 +401,21 @@ describe('messages du serveur', () => {
     expect(hooks.send).toHaveBeenCalledWith('game:set-controller', { target: ['p1'], layout });
   });
 
+  // Le serveur annonce la reprise avant d'envoyer l'état du salon à jour.
+  it('annonce au jeu un joueur connecté, même avant le nouvel état du salon', async () => {
+    const { bridge, next, hooks } = await connected();
+    vi.spyOn(hooks, 'state').mockReturnValue({
+      ...state,
+      players: [{ ...player, status: 'disconnected' }],
+    });
+    void bridge.fromServer(server('room:player-resumed', { playerId: 'p1' }));
+    expect(await next()).toEqual({
+      id: 0,
+      type: 'player:resume',
+      payload: { player: { ...player, status: 'connected' } },
+    });
+  });
+
   it('ignore une réponse invalide, refusée ou inconnue du jeu', async () => {
     const { bridge, next, port, hooks } = await connected();
     const first = bridge.fromServer(server('room:player-joined', { player }));
