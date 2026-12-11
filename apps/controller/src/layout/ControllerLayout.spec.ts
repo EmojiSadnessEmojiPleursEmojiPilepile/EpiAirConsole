@@ -169,3 +169,21 @@ describe('couleur d’accent et états des composants', () => {
     expect(mountStates().get('[data-component="info"]').text()).toContain('Max');
   });
 });
+
+describe('option « Boutons à la place des gestes »', () => {
+  const padLayout: Layout = {
+    id: 'pad',
+    components: [{ id: 'pad', kind: 'touchpad', label: label('Tir') }],
+    portrait: { columns: 1, rows: 1, positions: { pad: { x: 0, y: 0, w: 1, h: 1 } } },
+  };
+
+  it.each([
+    [false, 'touchpad-area'],
+    [true, 'touchpad-buttons'],
+  ])('avec l’option à %s, la zone tactile affiche %s', (gestureButtons, testId) => {
+    const wrapper = mount(ControllerLayout, {
+      props: { layout: padLayout, privateValues: {}, gestureButtons },
+    });
+    expect(wrapper.find(`[data-testid="${testId}"]`).exists()).toBe(true);
+  });
+});

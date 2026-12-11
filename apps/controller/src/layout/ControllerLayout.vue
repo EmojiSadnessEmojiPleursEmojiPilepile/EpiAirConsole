@@ -21,6 +21,7 @@ import TextControl from '../controls/TextControl.vue';
 import TiltControl from '../controls/TiltControl.vue';
 import TouchpadControl from '../controls/TouchpadControl.vue';
 import { t } from '../i18n/fr';
+import { GESTURE_BUTTONS } from './gesture-buttons';
 import { gridArea, placeComponents } from './placement';
 import { PLAYERS } from './players';
 
@@ -34,8 +35,10 @@ const props = withDefaults(
     screen?: Orientation;
     players?: PublicPlayer[];
     playerId?: string | null;
+    // Option d'accessibilité du joueur, lue par les zones tactiles.
+    gestureButtons?: boolean;
   }>(),
-  { screen: 'portrait', players: () => [], playerId: null },
+  { screen: 'portrait', players: () => [], playerId: null, gestureButtons: false },
 );
 const emit = defineEmits<{ input: [component: string, kind: InputKind, data?: unknown] }>();
 
@@ -54,6 +57,10 @@ const CONTROLS: Partial<Record<Component['kind'], object>> = {
   avatar: AvatarControl,
 };
 
+provide(
+  GESTURE_BUTTONS,
+  computed(() => props.gestureButtons),
+);
 provide(
   PLAYERS,
   computed(() => ({ players: props.players, playerId: props.playerId })),

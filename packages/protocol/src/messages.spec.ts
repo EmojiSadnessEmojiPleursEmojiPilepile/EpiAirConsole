@@ -30,6 +30,7 @@ const accessibility = {
   soundCaptions: true,
   noFlashing: true,
   noVibration: false,
+  gestureButtons: false,
 };
 
 type Fixture = { valid: unknown; invalid: unknown };
@@ -242,6 +243,16 @@ describe("options d'accessibilité par défaut", () => {
       soundCaptions: false,
       noFlashing: false,
       noVibration: false,
+      gestureButtons: false,
+    });
+  });
+
+  it('désactivent les boutons fléchés dans les réglages enregistrés avant eux', () => {
+    const { gestureButtons, ...older } = DEFAULT_ACCESSIBILITY_OPTIONS;
+    expect(gestureButtons).toBe(false);
+    expect(accessibilityOptionsSchema.parse({ ...older, slowMode: true })).toEqual({
+      ...DEFAULT_ACCESSIBILITY_OPTIONS,
+      slowMode: true,
     });
   });
 });

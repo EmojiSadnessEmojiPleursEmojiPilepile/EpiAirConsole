@@ -72,7 +72,7 @@ Retour à la [documentation](../README.md)
 ## Accessibilité
 | Terme | Identifiant | Définition |
 |---|---|---|
-| Options d'accessibilité | `accessibilityOptions` | Réglages fournis par le SDK : modes daltoniens, taille des textes, ralentissement, sous-titres, sans clignotement, sans vibration. |
+| Options d'accessibilité | `accessibilityOptions` | Réglages fournis par le SDK : modes daltoniens, taille des textes, ralentissement, sous-titres, sans clignotement, sans vibration, boutons à la place des gestes. |
 | Lecteur d'écran | — | Logiciel qui lit l'interface à voix haute (VoiceOver sur iOS, TalkBack sur Android). |
 | Jouable sans la vue | `playableWithoutSight` | Jeu que l'on peut finir sans voir l'écran. |
 | GAG | — | Game Accessibility Guidelines, référence pour l'accessibilité des jeux. |
