@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { ServerMessage } from '@capslock/protocol';
+import type { GameSource, ServerMessage } from '@capslock/protocol';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { Traffic } from '../devtools/message-log';
 import { GameSession, type GamePhase, type GameSessionHooks } from '../game/game-session';
 
 const props = defineProps<{
-  gameId: string;
+  url: string;
+  source: GameSource;
   send: GameSessionHooks['send'];
   state: GameSessionHooks['state'];
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
@@ -21,6 +22,13 @@ const frame = ref<HTMLIFrameElement | null>(null);
 const phase = ref<GamePhase>('loading');
 let session: GameSession | null = null;
 let unsubscribe: (() => void) | null = null;
+
+// Un jeu extérieur n'est pas relu par l'équipe : les joueurs le savent (ADR-0017, ADR-0021).
+const banner = computed(() => {
+  if (props.source === 'imported') return 'Jeu non vérifié';
+  if (props.source === 'local') return 'Jeu local';
+  return '';
+});
 
 const status = computed(() => {
   if (phase.value === 'loading') return 'Chargement du jeu…';
@@ -62,11 +70,12 @@ onUnmounted(() => {
   <iframe
     ref="frame"
     class="game-frame"
-    :src="`/games/${encodeURIComponent(gameId)}/`"
+    :src="url"
     sandbox="allow-scripts"
     title="Jeu en cours"
   ></iframe>
   <p class="game-status" role="status">{{ status }}</p>
+  <p v-if="banner" class="game-banner">{{ banner }}</p>
 </template>
 
 <style scoped>
@@ -89,6 +98,19 @@ onUnmounted(() => {
   background: rgb(0 0 0 / 75%);
   color: #fff;
   font-size: 24px;
+}
+.game-banner {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 2px solid #ffb347;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 80%);
+  color: #ffb347;
+  font-size: 20px;
+  font-weight: bold;
 }
 .game-status:empty {
   padding: 0;

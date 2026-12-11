@@ -22,6 +22,8 @@ const MANAGEMENT_TYPES: ReadonlySet<ClientMessageType> = new Set([
   'room:dev-mode',
   'game:select',
   'game:launch',
+  'game:import',
+  'game:load-local',
   'game:pause',
   'game:resume',
   'game:quit',
@@ -85,6 +87,23 @@ export function checkState<T extends ClientMessageType>(
       }
       const match = matchesPrivateValue(message.component, message.value, layout);
       return match.ok ? null : refuse('invalid-payload', match.message);
+    }
+    case 'game:import':
+      return room.state === 'in-game' ? refuse('invalid-state', 'Une partie est en cours.') : null;
+    case 'game:load-local': {
+      if (!room.devMode) return refuse('invalid-state', "Active d'abord le mode développeur.");
+      if (room.state === 'in-game') return refuse('invalid-state', 'Une partie est en cours.');
+      // La manette envoie l'adresse ; seule la console lit et envoie le manifeste.
+      const { manifest } = payload as ClientPayload<'game:load-local'>;
+      if ((playerId === undefined) !== (manifest !== undefined)) {
+        return refuse(
+          'invalid-payload',
+          playerId === undefined
+            ? 'La console doit envoyer le manifeste du jeu local.'
+            : 'La manette envoie seulement l’adresse du jeu local.',
+        );
+      }
+      return null;
     }
     case 'game:haptics':
     case 'game:turn':

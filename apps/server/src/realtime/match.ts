@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { withComponentState, type ClientPayload } from '@capslock/protocol';
+import {
+  gameUrl,
+  withComponentState,
+  type ClientPayload,
+  type GameSource,
+  type Manifest,
+} from '@capslock/protocol';
 import type { GameCatalog } from './games.ts';
 import type { Notify, Result, Room, RoomManager } from './rooms.ts';
 
@@ -14,17 +20,42 @@ export class MatchManager {
   private readonly rooms: RoomManager;
   private readonly notify: Notify;
   private readonly games: GameCatalog;
+  private readonly imported: ReadonlySet<string>;
 
-  constructor(rooms: RoomManager, notify: Notify, games: GameCatalog) {
+  constructor(
+    rooms: RoomManager,
+    notify: Notify,
+    games: GameCatalog,
+    imported: ReadonlySet<string> = new Set(),
+  ) {
     this.rooms = rooms;
     this.notify = notify;
     this.games = games;
+    this.imported = imported;
+  }
+
+  // Le jeu local du salon passe avant le catalogue.
+  private manifestOf(room: Room, gameId: string | null): Manifest | undefined {
+    if (gameId === null) return undefined;
+    if (room.localGame?.manifest.id === gameId) return room.localGame.manifest;
+    return this.games.get(gameId);
   }
 
   select(room: Room, gameId: string): Result<null> {
     if (room.state === 'in-game') return fail('invalid-state', 'Une partie est en cours.');
     if (!this.games.has(gameId)) return fail('invalid-state', `Jeu inconnu : ${gameId}.`);
+    room.localGame = null;
     room.currentGameId = gameId;
+    room.state = 'lobby';
+    this.rooms.broadcastState(room);
+    return done;
+  }
+
+  // Jeu local lu par la console : il devient le jeu choisi du salon.
+  loadLocal(room: Room, url: string, manifest: Manifest): Result<null> {
+    if (room.state === 'in-game') return fail('invalid-state', 'Une partie est en cours.');
+    room.localGame = { url, manifest };
+    room.currentGameId = manifest.id;
     room.state = 'lobby';
     this.rooms.broadcastState(room);
     return done;
@@ -43,23 +74,39 @@ export class MatchManager {
     return done;
   }
 
+  // Sans mode développeur, le jeu local n'est plus proposé.
+  dropLocal(room: Room): void {
+    if (!room.localGame || room.state === 'in-game') return;
+    if (room.currentGameId === room.localGame.manifest.id) room.currentGameId = null;
+    room.localGame = null;
+  }
+
   launch(room: Room): Result<null> {
     if (room.state === 'in-game') return fail('invalid-state', 'Une partie est en cours.');
-    const gameId = room.currentGameId;
-    if (gameId === null || !this.games.has(gameId)) {
-      return fail('invalid-state', 'Choisis d’abord un jeu.');
-    }
+    const manifest = this.manifestOf(room, room.currentGameId);
+    if (!manifest) return fail('invalid-state', 'Choisis d’abord un jeu.');
+    const local = room.localGame?.manifest === manifest ? room.localGame : null;
+    const source: GameSource = local
+      ? 'local'
+      : this.imported.has(manifest.id)
+        ? 'imported'
+        : 'platform';
     this.reset(room, 'in-game');
     room.proposals.clear();
     room.matchId = randomUUID();
-    this.notify(room, { to: 'room' }, 'game:started', { gameId, matchId: room.matchId });
+    this.notify(room, { to: 'room' }, 'game:started', {
+      gameId: manifest.id,
+      matchId: room.matchId,
+      source,
+      url: gameUrl(source, manifest, local?.url),
+    });
     this.rooms.broadcastState(room);
     return done;
   }
 
   setController(room: Room, payload: ClientPayload<'game:set-controller'>): Result<null> {
     if (room.state !== 'in-game') return fail('invalid-state', 'Aucune partie en cours.');
-    const allowed = this.games.get(room.currentGameId ?? '')?.controllerComponents ?? [];
+    const allowed = this.manifestOf(room, room.currentGameId)?.controllerComponents ?? [];
     const unknown = payload.layout.components.find((c) => !allowed.includes(c.kind));
     if (unknown) {
       return fail('invalid-payload', `Composant non déclaré dans le manifeste : ${unknown.kind}.`);

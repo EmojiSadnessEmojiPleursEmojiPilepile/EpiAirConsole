@@ -19,6 +19,7 @@
     "@capslock/protocol": "*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "fflate": "^0.8.4",
     "naughty-words": "^1.2.0",
     "pg": "^8.23.1",
     "socket.io": "^4.8.4",

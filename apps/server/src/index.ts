@@ -2,10 +2,11 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { toGameIndex } from '@capslock/protocol';
+import { toGameIndex, type Manifest } from '@capslock/protocol';
 import { WebSocket, WebSocketServer } from 'ws';
 import { AuthService, createAuthHandler, readSessionCookie } from './auth/index.ts';
 import { connectDatabase, syncGameAchievements } from './db/index.ts';
+import { DEFAULT_IMPORT_LIMITS, GameImporter } from './import/importer.ts';
 import { loadGames } from './realtime/games.ts';
 import { attachRealtime } from './realtime/socket-server.ts';
 import { createStaticHandler } from './static-files.ts';
@@ -40,15 +41,31 @@ let nextMessageId = 1;
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 // GAMES_DIR : autre dossier de jeux, relatif à la racine du dépôt (jeu des tests de bout en bout).
 const GAMES_DIR = resolve(fromHere('../../..'), process.env.GAMES_DIR ?? 'games');
-const games = await loadGames(GAMES_DIR);
+const games = new Map<string, Manifest>(await loadGames(GAMES_DIR));
 console.info(`Jeux chargés : ${games.size}`);
+// IMPORTED_GAMES_DIR : jeux importés depuis GitHub (ADR-0017), hors du dépôt Git.
+const IMPORTED_GAMES_DIR = resolve(
+  fromHere('../../..'),
+  process.env.IMPORTED_GAMES_DIR ?? 'data/imported-games',
+);
+const MEGABYTE = 1024 * 1024;
+const importedIds = new Set<string>();
+const importer = new GameImporter({
+  dir: IMPORTED_GAMES_DIR,
+  catalog: games,
+  imported: importedIds,
+  limits: {
+    maxBytes: Number(process.env.IMPORT_MAX_MB ?? 0) * MEGABYTE || DEFAULT_IMPORT_LIMITS.maxBytes,
+    maxFiles: Number(process.env.IMPORT_MAX_FILES ?? 0) || DEFAULT_IMPORT_LIMITS.maxFiles,
+  },
+});
+console.info(`Jeux importés chargés : ${await importer.load()}`);
 const database = await connectDatabase({ databaseUrl: process.env.DATABASE_URL });
 if (database) {
   await syncGameAchievements(database.prisma, games);
 }
 const authService = database ? new AuthService(database.prisma) : null;
 const handleAuth = createAuthHandler(authService);
-const gameIndex = toGameIndex(games.values());
 const handleStatic = createStaticHandler(
   {
     console: fromHere('../../console/dist'),
@@ -58,9 +75,10 @@ const handleStatic = createStaticHandler(
       controller: fromHere('../../../packages/sdk-controller/dist'),
     },
     games: GAMES_DIR,
+    imported: IMPORTED_GAMES_DIR,
     bank: fromHere('../../../packages/assets/bank'),
   },
-  () => gameIndex,
+  () => toGameIndex(games.values(), importedIds),
   () => ({ status: 'ok', database: database ? 'up' : 'unavailable' }),
 );
 const httpServer = createServer(async (req, res) => {
@@ -77,6 +95,11 @@ httpServer.on('upgrade', (req, socket, head) => {
 });
 attachRealtime(httpServer, {
   games,
+  imported: importedIds,
+  importer,
+  onImported: database
+    ? (manifest) => syncGameAchievements(database.prisma, new Map([[manifest.id, manifest]]))
+    : undefined,
   resolveAccountId: authService
     ? async (cookieHeader) => {
         const account = await authService.getSessionAccount(readSessionCookie(cookieHeader));

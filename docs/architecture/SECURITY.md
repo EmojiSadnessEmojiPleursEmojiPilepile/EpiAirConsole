@@ -47,7 +47,6 @@ Retour à l'[architecture](ARCHITECTURE.md)
 | Dépassement répété (proposé : 5 s de suite) | — | Déconnexion de la socket |
 | Création de salons | 5 par minute et par adresse IP (proposé) | Refus |
 | Connexion à un compte | 5 échecs par 15 min et par compte (proposé) | Attente |
-| Import d'un jeu extérieur | 3 imports par heure et par salon (proposé) | Refus |
 
 Algorithme : seau à jetons (token bucket) par joueur. Testé avec une horloge simulée.
 
@@ -101,11 +100,11 @@ Tests unitaires obligatoires (sujet 03-B) : mots interdits, variantes, faux posi
 Un jeu extérieur est importé depuis une release GitHub ([ADR-0017](../adr/ADR-0017-external-game-import.md)). Son code et son contenu ne sont pas de confiance.
 
 Vérification de l'archive par le serveur :
-1. Refuser une archive plus grande que la taille maximale (valeur à fixer).
+1. Refuser une archive plus grande que la taille maximale : 50 Mo, pour l'archive et pour le jeu décompressé (`IMPORT_MAX_MB`).
 2. Refuser un chemin qui sort du dossier du jeu (`../`, chemin absolu) et tout lien symbolique.
-3. Limiter le nombre de fichiers et accepter seulement une liste d'extensions.
+3. Limiter le nombre de fichiers (500, `IMPORT_MAX_FILES`) et accepter seulement une liste d'extensions.
 4. Valider `manifest.json` avec le schéma Zod. Vérifier que le fichier d'entrée et le fichier de crédits existent.
-5. Stocker le jeu dans un dossier propre à sa version. Ne jamais écraser une version déjà importée.
+5. Stocker le jeu dans un dossier propre à sa version (`<id>/<version>/` dans `IMPORTED_GAMES_DIR`). Ne jamais écraser une version déjà importée. Le fichier `<id>/current` donne la version servie.
 
 Exécution :
 - iframe sandbox sans `allow-same-origin` ([ADR-0007](../adr/ADR-0007-game-isolation-iframe.md)).

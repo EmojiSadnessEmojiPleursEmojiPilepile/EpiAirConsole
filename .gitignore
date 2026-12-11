@@ -9,6 +9,9 @@ dist-ssr/
 *.tsbuildinfo
 apps/server/src/generated/
 
+# Jeux importés (IMPORTED_GAMES_DIR)
+data/
+
 # Environnement (garder seulement .env.example)
 .env
 .env.*

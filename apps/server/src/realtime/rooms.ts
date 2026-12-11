@@ -6,6 +6,7 @@ import {
   ROOM_CODE_LENGTH,
   type AccessibilityOptions,
   type Layout,
+  type Manifest,
   type ProtocolError,
   type PublicPlayer,
   type ServerMessageType,
@@ -66,6 +67,8 @@ export interface Room {
   layouts: Map<string, Layout>;
   // Joueur dont c'est le tour quand le service de tours est actif.
   turnPlayerId: string | null;
+  // Jeu local du mode développeur (ADR-0021) : visible seulement dans ce salon.
+  localGame: { url: string; manifest: Manifest } | null;
   timers: Map<string, ReturnType<typeof setTimeout>>;
 }
 
@@ -147,6 +150,7 @@ export class RoomManager {
       nextJoinOrder: 0,
       layouts: new Map(),
       turnPlayerId: null,
+      localGame: null,
       timers: new Map(),
     };
     this.rooms.set(code, room);

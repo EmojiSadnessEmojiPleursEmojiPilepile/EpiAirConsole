@@ -76,10 +76,10 @@ describe('manifeste d’un jeu', () => {
 describe('liste des jeux', () => {
   it('garde l’id, le nom et le nombre de joueurs, triés par id', () => {
     const parsed = manifestSchema.parse(manifest);
-    const index = toGameIndex([{ ...parsed, id: 'zebra' }, parsed]);
+    const index = toGameIndex([{ ...parsed, id: 'zebra' }, parsed], new Set(['zebra']));
     expect(index).toEqual([
-      { id: 'demo-game', name: manifest.name, players: manifest.players },
-      { id: 'zebra', name: manifest.name, players: manifest.players },
+      { id: 'demo-game', name: manifest.name, players: manifest.players, source: 'platform' },
+      { id: 'zebra', name: manifest.name, players: manifest.players, source: 'imported' },
     ]);
     expect(gameIndexSchema.safeParse(index).success).toBe(true);
     expect(gameIndexSchema.safeParse([{ id: 'x' }]).success).toBe(false);

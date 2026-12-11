@@ -55,6 +55,14 @@ const clientFixtures: Record<ClientMessageType, Fixture> = {
   'game:select': { valid: { gameId: 'demo-game' }, invalid: { gameId: 'Demo Game' } },
   'game:propose': { valid: { gameId: null }, invalid: { gameId: 'Demo Game' } },
   'game:launch': { valid: {}, invalid: 'go' },
+  'game:import': {
+    valid: { url: 'https://github.com/org/emoji-arc' },
+    invalid: { url: 'https://gitlab.com/org/emoji-arc' },
+  },
+  'game:load-local': {
+    valid: { url: 'http://localhost:5175' },
+    invalid: { url: 'http://192.168.1.20:5175' },
+  },
   'game:set-controller': {
     valid: { target: 'all', layout },
     invalid: { target: [], layout },
@@ -132,8 +140,17 @@ const serverFixtures: Record<ServerMessageType, Fixture> = {
   'room:host-changed': { valid: { hostPlayerId: 'p2' }, invalid: { hostPlayerId: null } },
   'room:closed': { valid: { reason: 'inactive' }, invalid: { reason: 'crash' } },
   'game:started': {
-    valid: { gameId: 'demo-game', matchId: 'm1' },
-    invalid: { gameId: 'demo-game' },
+    valid: {
+      gameId: 'demo-game',
+      matchId: 'm1',
+      source: 'platform',
+      url: '/games/demo-game/index.html',
+    },
+    invalid: { gameId: 'demo-game', matchId: 'm1', source: 'unknown', url: '/games/demo-game/' },
+  },
+  'game:local-requested': {
+    valid: { url: 'http://127.0.0.1:5175/' },
+    invalid: { url: 'https://example.com/' },
   },
   'controller:layout': {
     valid: { layout },

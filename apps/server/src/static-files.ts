@@ -4,6 +4,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import {
   ASSET_BANK_PATH,
   GAME_INDEX_PATH,
+  IMPORTED_GAMES_PATH,
   isSupportedGameProtocol,
   type GameIndexEntry,
 } from '@capslock/protocol';
@@ -13,13 +14,15 @@ export type StaticRoots = {
   controller: string;
   sdk: { screen: string; controller: string };
   games: string;
+  // Jeux importés depuis une release GitHub (ADR-0017), servis à /imported-games/<id>/<version>/.
+  imported: string;
   // Banque d'assets partagée (packages/assets/bank), servie à /assets/bank/.
   bank: string;
 };
 
 // Applications monopages : une route inconnue renvoie leur page d'accueil.
 type AppKind = 'console' | 'controller';
-type Target = { file: string; kind: 'sdk' | 'game' | 'asset' | AppKind };
+type Target = { file: string; kind: 'sdk' | 'game' | 'imported-game' | 'asset' | AppKind };
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -41,6 +44,22 @@ const MIME: Record<string, string> = {
 
 const SDK_PATH = /^\/sdk\/v(\d+)\/(sdk-(screen|controller)\.(?:js|d\.ts))$/;
 const GAME_PATH = /^\/games\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(.*)$/;
+const IMPORTED_GAME_PATH =
+  /^\/imported-games\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\/(.*)$/;
+
+// Jeu importé, non vérifié : il ne parle qu'à la console, par postMessage (ADR-0017).
+// Ses ressources viennent de ce site : ses fichiers, le SDK et la banque d'assets.
+export const IMPORTED_GAME_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
 export const CONTROLLER_PATH = '/controller/';
 
 function inside(base: string, relative: string): string | null {
@@ -64,6 +83,14 @@ export function resolveStaticFile(pathname: string, roots: StaticRoots): Target 
     return file ? { file, kind: 'game' } : null;
   }
   if (pathname.startsWith('/games/')) return null;
+
+  const imported = IMPORTED_GAME_PATH.exec(pathname);
+  if (imported) {
+    const [, id, version, path] = imported;
+    const file = inside(resolve(roots.imported, id!, version!, 'dist'), path!);
+    return file ? { file, kind: 'imported-game' } : null;
+  }
+  if (pathname.startsWith(IMPORTED_GAMES_PATH)) return null;
 
   if (pathname.startsWith(ASSET_BANK_PATH)) {
     const file = inside(resolve(roots.bank), pathname.slice(ASSET_BANK_PATH.length));
@@ -153,6 +180,7 @@ export function createStaticHandler(
     // Le jeu tourne dans une iframe sans allow-same-origin : son origine est « null ».
     // Ses modules, ceux du SDK et les images de la banque sont donc chargés en CORS.
     if (!isApp(target.kind)) headers['Access-Control-Allow-Origin'] = '*';
+    if (target.kind === 'imported-game') headers['Content-Security-Policy'] = IMPORTED_GAME_CSP;
     res.writeHead(200, headers).end(body);
   };
 }
