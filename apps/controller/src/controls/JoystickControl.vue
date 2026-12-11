@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Component } from '@capslock/protocol';
-import { onBeforeUnmount, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, ref } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { GESTURE_BUTTONS } from '../layout/gesture-buttons';
 import { color, srcset } from '../skin';
 import { JOYSTICK_THRESHOLD, createContinuousSender, type Vector } from './continuous-sender';
 import { ARROW_POINTS, KEY_DIRECTIONS, vectorOf, type Direction } from './directions';
@@ -11,6 +12,12 @@ defineProps<{ component: Extract<Component, { kind: 'joystick' }> }>();
 const emit = defineEmits<{ input: [kind: 'move' | 'release', vector?: Vector] }>();
 
 const DIRECTIONS: Direction[] = ['up', 'left', 'right', 'down'];
+// Sans l'option « Boutons à la place des gestes », les flèches ne se touchent pas : elles restent
+// pour le clavier et le lecteur d'écran, hors de la zone du doigt.
+const gestureButtons = inject(
+  GESTURE_BUTTONS,
+  computed(() => false),
+);
 const knob = ref<Vector>([0, 0]);
 const sender = createContinuousSender((vector) => emit('input', 'move', vector), {
   threshold: JOYSTICK_THRESHOLD,
@@ -91,9 +98,14 @@ onBeforeUnmount(() => sender.reset());
 </script>
 
 <template>
-  <div role="group" class="joystick-control" :aria-label="localized(component.label)">
-    <!-- Zone à glisser pour le doigt ; les boutons du bord donnent la même commande au clavier
-         et au lecteur d'écran. -->
+  <div
+    role="group"
+    class="joystick-control"
+    :class="{ 'edges-hidden': !gestureButtons }"
+    :aria-label="localized(component.label)"
+  >
+    <!-- Zone à glisser pour le doigt ; les boutons du bord donnent la même commande au clavier,
+         au lecteur d'écran et, avec l'option, au toucher. -->
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
     <div
       class="base"
@@ -158,6 +170,15 @@ onBeforeUnmount(() => sender.reset());
     calc(var(--x) * var(--base) * 0.17),
     calc(var(--y) * var(--base) * 0.17 * 0.93)
   );
+}
+/* Sans l'option : boutons retirés de la zone du doigt, visibles seulement au focus clavier. */
+.edges-hidden .edge:not(:focus-visible) {
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 /* Boutons du bord : verre sombre, flèche claire, sans couvrir le manche. */
 .edge {
