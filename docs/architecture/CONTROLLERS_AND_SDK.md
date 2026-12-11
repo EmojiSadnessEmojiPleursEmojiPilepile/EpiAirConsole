@@ -92,7 +92,7 @@ Le SDK manette donne des modèles prêts, avec les deux grilles :
 |---|---|---|---|---|
 | `button` | Bouton | `down`, `up` | — | `<button>` ; nom accessible ; ≥ 44 × 44 px |
 | `dpad` | Croix directionnelle | `down`, `up` | `"up"` \| `"down"` \| `"left"` \| `"right"` | 4 boutons nommés |
-| `joystick` | Joystick virtuel : le manche part du point où le doigt se pose, puis suit son déplacement | `move`, `release` | `[x, y]` entre -1 et 1 | Alternative : croix directionnelle |
+| `joystick` | Joystick virtuel : le manche part du point où le doigt se pose, puis suit son déplacement | `move`, `release` | `[x, y]` entre -1 et 1 | Option « Boutons à la place des gestes » : 4 flèches à toucher ; flèches toujours au clavier et au lecteur d'écran |
 | `touchpad` | Zone tactile libre | `start`, `move`, `end`, `swipe` | `[x, y]` normalisés, une des 8 directions (`up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`) | Option « Boutons à la place des gestes » : 8 boutons fléchés, toucher au centre |
 | `text` | Saisie de texte | `submit` | chaîne (filtrée par le serveur) | `<label>` ; clavier du système |
 | `choice` | Choix multiple | `submit` | identifiant du choix | Groupe de boutons radio |
