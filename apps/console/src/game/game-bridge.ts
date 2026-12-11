@@ -119,7 +119,8 @@ export class GameBridge {
         const player = this.#hooks
           .state()
           .players.find(({ playerId }) => playerId === message.payload.playerId);
-        if (player) await this.#welcomePlayer('player:resume', player);
+        // Le serveur annonce la reprise avant d'envoyer l'état du salon : le joueur y est encore déconnecté.
+        if (player) await this.#welcomePlayer('player:resume', { ...player, status: 'connected' });
         return;
       }
     }
