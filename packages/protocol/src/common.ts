@@ -61,6 +61,8 @@ export const accessibilityOptionsSchema = z.object({
   soundCaptions: z.boolean(),
   noFlashing: z.boolean(),
   noVibration: z.boolean(),
+  // Zones tactiles remplacées par des boutons fléchés. Absente des anciens réglages : désactivée.
+  gestureButtons: z.boolean().default(false),
 });
 export type AccessibilityOptions = z.infer<typeof accessibilityOptionsSchema>;
 
@@ -72,6 +74,7 @@ export const DEFAULT_ACCESSIBILITY_OPTIONS: AccessibilityOptions = {
   soundCaptions: false,
   noFlashing: false,
   noVibration: false,
+  gestureButtons: false,
 };
 
 export const publicPlayerSchema = z.object({

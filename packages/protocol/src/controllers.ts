@@ -15,7 +15,19 @@ export const CARDS_MAX = 20;
 export const CARD_TEXT_MAX_LENGTH = 80;
 
 const none = z.undefined();
-const direction = z.enum(['up', 'down', 'left', 'right']);
+// Glissement sur une zone tactile : 4 directions et 4 diagonales.
+export const SWIPE_DIRECTIONS = [
+  'up',
+  'down',
+  'left',
+  'right',
+  'up-left',
+  'up-right',
+  'down-left',
+  'down-right',
+] as const;
+export type SwipeDirection = (typeof SWIPE_DIRECTIONS)[number];
+const swipeDirection = z.enum(SWIPE_DIRECTIONS);
 const unit = z.number().min(-1).max(1);
 const ratio = z.number().min(0).max(1);
 const vector = z.tuple([unit, unit]);
@@ -55,7 +67,7 @@ export function inputSchemaFor(component: Component): z.ZodType | null {
         event('start', point),
         event('move', point),
         event('end', none),
-        event('swipe', direction),
+        event('swipe', swipeDirection),
       ]);
     case 'text':
       return event('submit', z.string().min(1).max(component.maxLength));

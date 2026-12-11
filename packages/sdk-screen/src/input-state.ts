@@ -1,3 +1,6 @@
+import type { SwipeDirection } from '@capslock/protocol';
+
+export type { SwipeDirection };
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
 export type ButtonState = { held: boolean; pressed: boolean; released: boolean };
@@ -6,7 +9,7 @@ export type DpadState = Record<Direction, boolean> & {
   released: Record<Direction, boolean>;
 };
 export type JoystickState = { x: number; y: number };
-export type TouchpadState = { active: boolean; x: number; y: number; swipe: Direction | null };
+export type TouchpadState = { active: boolean; x: number; y: number; swipe: SwipeDirection | null };
 export type TiltState = { beta: number; gamma: number };
 
 export type PlayerInputView = {
@@ -30,7 +33,7 @@ class PlayerInputs {
   readonly released = new Set<string>();
   readonly axes = new Map<string, Pair>();
   readonly touches = new Map<string, Touch>();
-  readonly swipes = new Map<string, Direction>();
+  readonly swipes = new Map<string, SwipeDirection>();
 
   startFrame(): void {
     this.pressed.clear();
@@ -71,7 +74,7 @@ class PlayerInputs {
         this.axes.set(c, [0, 0]);
         return;
       case 'swipe':
-        this.swipes.set(c, d as Direction);
+        this.swipes.set(c, d as SwipeDirection);
         return;
     }
   }

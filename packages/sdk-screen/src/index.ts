@@ -10,6 +10,7 @@ export type {
   InputState,
   JoystickState,
   PlayerInputView,
+  SwipeDirection,
   TiltState,
   TouchpadState,
 } from './input-state.ts';
