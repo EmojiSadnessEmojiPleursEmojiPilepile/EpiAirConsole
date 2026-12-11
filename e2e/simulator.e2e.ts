@@ -75,7 +75,9 @@ test('le journal montre, filtre, met en pause et exporte les messages', async ()
   await simulated(page, 2).getByRole('button', { name: 'Appuyer' }).click();
   await expect(lines.first()).toContainText('Console → jeu');
   await expect(lines.first()).toContainText('Malo');
-  // Un appui donne deux lignes : k « down » puis k « up », la plus récente en haut.
+  // Un appui donne deux lignes : k « down » puis k « up », la plus récente en haut. Le « up »
+  // arrive en dernier : on l'attend avant de compter les lignes.
+  await expect(lines.first()).toContainText('"k":"up"');
   await expect(lines.nth(1)).toContainText('"k":"down"');
   for (const line of await lines.all()) await expect(line).toContainText('player:input');
 
