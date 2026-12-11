@@ -31,6 +31,7 @@ const options = {
   soundCaptions: false,
   noFlashing: false,
   noVibration: false,
+  gestureButtons: false,
 };
 const layout = {
   id: 'main',

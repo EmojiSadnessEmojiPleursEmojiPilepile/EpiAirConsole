@@ -179,6 +179,7 @@ describe('matchesLayout', () => {
     ['joystick au repos', { c: 'aim', k: 'release' }],
     ['touchpad', { c: 'pad', k: 'start', d: [0, 1] }],
     ['touchpad swipe', { c: 'pad', k: 'swipe', d: 'up' }],
+    ['touchpad swipe en diagonale', { c: 'pad', k: 'swipe', d: 'down-left' }],
     ['touchpad fin', { c: 'pad', k: 'end' }],
     ['text', { c: 'answer', k: 'submit', d: 'oui' }],
     ['choice', { c: 'vote', k: 'submit', d: 'no' }],
@@ -195,6 +196,7 @@ describe('matchesLayout', () => {
   it.each([
     ['joystick hors bornes', { c: 'aim', k: 'move', d: [1.5, 0] }],
     ['touchpad hors bornes', { c: 'pad', k: 'move', d: [-0.1, 0.5] }],
+    ['touchpad swipe inconnu', { c: 'pad', k: 'swipe', d: 'left-up' }],
     ['tilt hors bornes', { c: 'steer', k: 'move', d: [0, 2] }],
     ['dpad hors axe', { c: 'move', k: 'down', d: 'up' }],
     ['carte sans id', { c: 'hand', k: 'play' }],
