@@ -15,8 +15,18 @@ const player = (playerId: string, nickname: string, color: number): PublicPlayer
 });
 const players = [player('p1', 'Zoé', 0), player('p2', 'Malo', 1), player('p3', 'Inès', 2)];
 const games = [
-  { id: 'demo', name: { fr: 'Démo', en: 'Demo' }, players: { min: 1, max: 4 } },
-  { id: 'duel', name: { fr: 'Duel', en: 'Duel' }, players: { min: 2, max: 2 } },
+  {
+    id: 'demo',
+    name: { fr: 'Démo', en: 'Demo' },
+    players: { min: 1, max: 4 },
+    source: 'platform' as const,
+  },
+  {
+    id: 'duel',
+    name: { fr: 'Duel', en: 'Duel' },
+    players: { min: 2, max: 2 },
+    source: 'platform' as const,
+  },
 ];
 
 async function setup(props: Record<string, unknown> = {}, answer: string | null = null) {
