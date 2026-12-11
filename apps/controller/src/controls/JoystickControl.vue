@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Component } from '@capslock/protocol';
-import { onBeforeUnmount, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, ref } from 'vue';
 import { localized, t } from '../i18n/fr';
+import { GESTURE_BUTTONS } from '../layout/gesture-buttons';
 import { color, srcset } from '../skin';
 import { JOYSTICK_THRESHOLD, createContinuousSender, type Vector } from './continuous-sender';
 import { ARROW_POINTS, KEY_DIRECTIONS, vectorOf, type Direction } from './directions';
@@ -11,6 +12,12 @@ defineProps<{ component: Extract<Component, { kind: 'joystick' }> }>();
 const emit = defineEmits<{ input: [kind: 'move' | 'release', vector?: Vector] }>();
 
 const DIRECTIONS: Direction[] = ['up', 'left', 'right', 'down'];
+// Sans l'option « Boutons à la place des gestes », les flèches ne se touchent pas : elles restent
+// pour le clavier et le lecteur d'écran, hors de la zone du doigt.
+const gestureButtons = inject(
+  GESTURE_BUTTONS,
+  computed(() => false),
+);
 const knob = ref<Vector>([0, 0]);
 const sender = createContinuousSender((vector) => emit('input', 'move', vector), {
   threshold: JOYSTICK_THRESHOLD,
@@ -18,7 +25,8 @@ const sender = createContinuousSender((vector) => emit('input', 'move', vector),
 // Au repos au centre : un toucher sous le seuil n'envoie rien.
 sender.reset([0, 0]);
 const held = new Set<Direction>();
-let dragging = false;
+// Point où le doigt s'est posé et rayon de la base : le joystick part de ce point, pas du centre.
+let origin: { x: number; y: number; radius: number } | null = null;
 
 function move(vector: Vector): void {
   knob.value = vector;
@@ -31,28 +39,28 @@ function release(): void {
   emit('input', 'release');
 }
 
-// Position du doigt par rapport au centre, ramenée dans le cercle unité.
-function vectorFrom(event: PointerEvent): Vector {
-  const box = (event.currentTarget as Element).getBoundingClientRect();
-  const x = (event.clientX - box.left - box.width / 2) / (box.width / 2);
-  const y = (event.clientY - box.top - box.height / 2) / (box.height / 2);
+// Déplacement du doigt depuis son point de départ, ramené dans le cercle unité.
+function vectorFrom(event: PointerEvent, from: NonNullable<typeof origin>): Vector {
+  const x = (event.clientX - from.x) / from.radius;
+  const y = (event.clientY - from.y) / from.radius;
   const length = Math.hypot(x, y);
   return length > 1 ? [x / length, y / length] : [x, y];
 }
 
+// Le joystick reste au centre là où le doigt se pose, puis suit son déplacement.
 function onPointerDown(event: PointerEvent): void {
-  dragging = true;
+  const box = (event.currentTarget as Element).getBoundingClientRect();
+  origin = { x: event.clientX, y: event.clientY, radius: box.width / 2 || 1 };
   (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
-  move(vectorFrom(event));
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (dragging) move(vectorFrom(event));
+  if (origin) move(vectorFrom(event, origin));
 }
 
 function onPointerEnd(): void {
-  if (!dragging) return;
-  dragging = false;
+  if (!origin) return;
+  origin = null;
   sender.flush();
   release();
 }
@@ -90,9 +98,14 @@ onBeforeUnmount(() => sender.reset());
 </script>
 
 <template>
-  <div role="group" class="joystick-control" :aria-label="localized(component.label)">
-    <!-- Zone à glisser pour le doigt ; les boutons du bord donnent la même commande au clavier
-         et au lecteur d'écran. -->
+  <div
+    role="group"
+    class="joystick-control"
+    :class="{ 'edges-hidden': !gestureButtons }"
+    :aria-label="localized(component.label)"
+  >
+    <!-- Zone à glisser pour le doigt ; les boutons du bord donnent la même commande au clavier,
+         au lecteur d'écran et, avec l'option, au toucher. -->
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
     <div
       class="base"
@@ -157,6 +170,15 @@ onBeforeUnmount(() => sender.reset());
     calc(var(--x) * var(--base) * 0.17),
     calc(var(--y) * var(--base) * 0.17 * 0.93)
   );
+}
+/* Sans l'option : boutons retirés de la zone du doigt, visibles seulement au focus clavier. */
+.edges-hidden .edge:not(:focus-visible) {
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 /* Boutons du bord : verre sombre, flèche claire, sans couvrir le manche. */
 .edge {

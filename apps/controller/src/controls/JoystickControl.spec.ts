@@ -1,13 +1,16 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { computed } from 'vue';
+import { GESTURE_BUTTONS } from '../layout/gesture-buttons';
 import JoystickControl from './JoystickControl.vue';
 import { giveBox } from './test-box';
 
-function setup() {
+function setup(gestureButtons = false) {
   const wrapper = mount(JoystickControl, {
     props: {
       component: { id: 'aim', kind: 'joystick', label: { fr: 'Viser', en: 'Aim' } },
     },
+    global: { provide: { [GESTURE_BUTTONS as symbol]: computed(() => gestureButtons) } },
   });
   const base = wrapper.get('[data-testid="joystick-base"]');
   giveBox(base);
@@ -17,6 +20,15 @@ function setup() {
 }
 
 describe('joystick', () => {
+  it.each([
+    [false, true],
+    [true, false],
+  ])('avec l’option des boutons à %s, cache les flèches au toucher : %s', (option, hidden) => {
+    const { wrapper } = setup(option);
+    expect(wrapper.get('[role="group"]').classes('edges-hidden')).toBe(hidden);
+    expect(wrapper.findAll('button')).toHaveLength(4);
+  });
+
   it('est un groupe nommé avec quatre boutons sur le bord', () => {
     const { wrapper } = setup();
     expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Viser');
@@ -28,17 +40,26 @@ describe('joystick', () => {
     ]);
   });
 
-  it('envoie la position du doigt, puis release au lâcher', async () => {
+  it('reste au centre là où le doigt se pose, même sur le bord', async () => {
     const { wrapper, base } = setup();
     await base.trigger('pointerdown', { clientX: 100, clientY: 50 });
-    await base.trigger('pointermove', { clientX: 50, clientY: 0 });
+    expect(wrapper.emitted('input')).toBeUndefined();
+    expect(wrapper.get('.knob').attributes('style')).toContain('--x: 0');
+  });
+
+  it('suit le déplacement depuis le point de contact, puis release au lâcher', async () => {
+    const { wrapper, base } = setup();
+    await base.trigger('pointerdown', { clientX: 100, clientY: 50 });
+    await base.trigger('pointermove', { clientX: 50, clientY: 50 });
+    await base.trigger('pointermove', { clientX: 100, clientY: 0 });
     await base.trigger('pointerup');
-    expect(wrapper.emitted('input')).toEqual([['move', [1, 0]], ['move', [0, -1]], ['release']]);
+    expect(wrapper.emitted('input')).toEqual([['move', [-1, 0]], ['move', [0, -1]], ['release']]);
   });
 
   it('garde le joystick dans le cercle', async () => {
     const { wrapper, base } = setup();
-    await base.trigger('pointerdown', { clientX: 100, clientY: 100 });
+    await base.trigger('pointerdown', { clientX: 50, clientY: 50 });
+    await base.trigger('pointermove', { clientX: 150, clientY: 150 });
     expect(wrapper.emitted('input')).toEqual([['move', [0.71, 0.71]]]);
   });
 
