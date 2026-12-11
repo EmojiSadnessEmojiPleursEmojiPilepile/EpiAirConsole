@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { SIMULATED_INPUT_MESSAGE, simulatedInputSchema } from '@capslock/protocol';
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import DevPanel from '../components/DevPanel.vue';
 import GameFrame from '../components/GameFrame.vue';
 import LatencyPanel from '../components/LatencyPanel.vue';
+import LobbyGames from '../components/LobbyGames.vue';
 import MessageList from '../components/MessageList.vue';
 import MessageLog from '../components/MessageLog.vue';
 import QuitMatch from '../components/QuitMatch.vue';
@@ -12,7 +13,11 @@ import { useConsoleRoom } from '../composables/useConsoleRoom';
 import { useLatency } from '../devtools/latency';
 import { useMessageLog, type LogLayer, type Traffic } from '../devtools/message-log';
 import { useLobby } from '../composables/useLobby';
+import { avatarSrcset } from '../avatar';
 import { controllerJoinUrl } from '../join-url';
+import type { DisplayedMessage } from '../types';
+
+const MESSAGE_HISTORY_LENGTH = 200;
 
 const { messages, connected } = useLobby('host');
 const {
@@ -21,6 +26,8 @@ const {
   hostPlayerId,
   devMode,
   roomState,
+  currentGameId,
+  proposals,
   rtt,
   error,
   currentGame,
@@ -70,6 +77,37 @@ function onWindowMessage(event: MessageEvent): void {
 onMounted(() => window.addEventListener('message', onWindowMessage));
 onUnmounted(() => window.removeEventListener('message', onWindowMessage));
 
+// Le panneau « Messages » montre le prototype ws et le chat du salon, dans l'ordre d'arrivée.
+const shownMessages = ref<DisplayedMessage[]>([]);
+const seenWsMessages = new Set<number>();
+function show(message: DisplayedMessage): void {
+  shownMessages.value = [...shownMessages.value, message].slice(-MESSAGE_HISTORY_LENGTH);
+}
+watch(
+  messages,
+  (list, previous) => {
+    // Liste plus courte : le serveur a redémarré et ses numéros repartent de zéro.
+    if (list.length < (previous?.length ?? 0)) seenWsMessages.clear();
+    for (const message of list) {
+      if (seenWsMessages.has(message.id)) continue;
+      seenWsMessages.add(message.id);
+      show(message);
+    }
+  },
+  { immediate: true },
+);
+onServerMessage((message) => {
+  if (message.type !== 'chat:message') return;
+  const author = players.value.find((p) => p.playerId === message.payload.playerId);
+  if (!author) return;
+  show({
+    id: message.payload.messageId,
+    name: author.nickname,
+    text: message.payload.text,
+    avatar: { shape: author.shape, color: author.color },
+  });
+});
+
 // L'iframe part tout de suite, sans attendre le room:state du serveur.
 function onGameStopped(reason: string): void {
   console.warn(`[jeu] arrêté : ${reason}`);
@@ -110,6 +148,7 @@ const joinUrl = computed(() =>
       </h2>
       <div class="chips">
         <span v-for="p in players" :key="p.playerId" class="chip">
+          <img class="chip-avatar" alt="" :srcset="avatarSrcset(p.shape, p.color)" />
           {{ p.nickname }}<span v-if="p.playerId === hostPlayerId"> (hôte)</span>
           <span v-if="p.simulated" class="badge">Simulée</span>
         </span>
@@ -129,8 +168,14 @@ const joinUrl = computed(() =>
     </section>
 
     <section class="right">
+      <LobbyGames
+        v-if="roomState !== 'in-game'"
+        :players="players"
+        :current-game-id="currentGameId"
+        :proposals="proposals"
+      />
       <h2>Messages</h2>
-      <MessageList :messages="messages" big />
+      <MessageList :messages="shownMessages" big />
     </section>
 
     <!-- Le simulateur reste visible pendant la partie : colonne fixe à droite, au-dessus du jeu. -->
@@ -188,7 +233,7 @@ h2 {
   font-size: 18px;
   margin: 24px 0 8px;
 }
-.right h2 {
+.right h2:first-child {
   margin-top: 0;
 }
 .code {
@@ -259,8 +304,15 @@ h2 {
   width: calc(100% - 340px);
 }
 .chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   background: #23294a;
-  padding: 6px 12px;
+  padding: 6px 12px 6px 6px;
   border-radius: 16px;
+}
+.chip-avatar {
+  width: 28px;
+  height: 28px;
 }
 </style>

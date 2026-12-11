@@ -29,6 +29,41 @@ export const fr = {
     inGame: 'Partie en cours. La manette arrive.',
     results: 'Partie terminée.',
   },
+  games: {
+    title: 'Jeux',
+    proposeHint:
+      'Touche un jeu pour le proposer à l’hôte. Touche-le encore pour retirer ta proposition.',
+    chooseHint: 'Touche un jeu pour le choisir, puis lance la partie.',
+    chosen: 'choisi',
+    proposedBy: (names: string[]) => `Proposé par ${names.join(', ')}`,
+  },
+  profile: {
+    open: 'Changer d’avatar',
+    close: 'Fermer',
+    shape: 'Avatar',
+    color: 'Couleur',
+    taken: 'pris',
+    // Dans l'ordre des index `shape` et `color` du protocole.
+    shapes: [
+      'carré',
+      'rond',
+      'triangle',
+      'esperluette',
+      'croix',
+      'cœur',
+      'étoile',
+      'point d’interrogation',
+      'pentagone',
+      'arobase',
+    ],
+    colors: ['rouge', 'ambre', 'jaune', 'vert', 'bleu', 'violet', 'rose', 'argent'],
+  },
+  chat: {
+    title: 'Chat',
+    empty: 'Aucun message pour l’instant.',
+    label: 'Ton message',
+    send: 'Envoyer',
+  },
   layout: {
     title: 'Manette',
     rotate: {

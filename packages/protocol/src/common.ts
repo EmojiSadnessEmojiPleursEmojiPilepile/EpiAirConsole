@@ -9,6 +9,7 @@ export const PLAYER_SHAPE_COUNT = 10;
 export const HAPTICS_MAX_STEPS = 10;
 export const HAPTICS_MAX_STEP_MS = 2000;
 export const REASON_MAX_LENGTH = 200;
+export const CHAT_MESSAGE_MAX_LENGTH = 200;
 // Mesure de la latence (REALTIME_PROTOCOL.md, section 7).
 export const NET_PING_INTERVAL_MS = 2000;
 export const NET_DURATION_MAX_MS = 60_000;

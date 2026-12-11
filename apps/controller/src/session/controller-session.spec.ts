@@ -37,6 +37,7 @@ function roomState(state: 'lobby' | 'in-game' | 'results') {
     hostPlayerId: 'p1',
     state,
     currentGameId: null,
+    proposals: [],
     paused: false,
     devMode: false,
   };
@@ -310,6 +311,34 @@ describe('messages du serveur', () => {
     const pending = session.command('game:launch', {});
     await vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS);
     expect(await pending).toBe("Le serveur n'a pas répondu. Réessaie.");
+  });
+
+  it('garde les messages du chat avec le pseudo et l’avatar de l’auteur', async () => {
+    const session = await joinedSession();
+    socket.receive('room:state', roomState('lobby'));
+    socket.receive('chat:message', { messageId: 'm1', playerId: 'p1', text: 'Salut', t: 1 });
+    socket.receive('chat:message', { messageId: 'm2', playerId: 'absent', text: 'Hop', t: 2 });
+    expect(session.chat.value).toEqual([
+      {
+        messageId: 'm1',
+        playerId: 'p1',
+        nickname: player.nickname,
+        color: player.color,
+        shape: player.shape,
+        text: 'Salut',
+      },
+    ]);
+    socket.receive('room:closed', { reason: 'inactive' });
+    expect(session.chat.value).toEqual([]);
+  });
+
+  it('suit les propositions de jeux', async () => {
+    const session = await joinedSession();
+    const proposals = [{ playerId: 'p1', gameId: 'demo' }];
+    socket.receive('room:state', { ...roomState('lobby'), proposals });
+    expect(session.proposals.value).toEqual(proposals);
+    socket.receive('room:closed', { reason: 'inactive' });
+    expect(session.proposals.value).toEqual([]);
   });
 
   it("met à jour les joueurs et l'hôte avec room:state", async () => {

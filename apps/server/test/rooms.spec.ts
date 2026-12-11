@@ -35,6 +35,7 @@ describe('création d’un salon', () => {
       hostPlayerId: null,
       state: 'lobby',
       currentGameId: null,
+      proposals: [],
       paused: false,
       devMode: false,
     });

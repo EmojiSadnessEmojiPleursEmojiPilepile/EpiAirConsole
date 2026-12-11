@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
-import type { ChatMessage } from '../types';
+import { avatarSrcset } from '../avatar';
+import type { DisplayedMessage } from '../types';
 
-const props = defineProps<{ messages: ChatMessage[]; big?: boolean }>();
+const props = defineProps<{ messages: DisplayedMessage[]; big?: boolean }>();
 const box = ref<HTMLElement | null>(null);
 
 watch(
@@ -18,8 +19,17 @@ watch(
   <div ref="box" class="list">
     <p v-if="!messages.length" class="muted">Aucun message pour l'instant…</p>
     <div v-for="m in messages" :key="m.id" class="msg" :class="{ big }">
-      <div class="name">{{ m.name }}</div>
-      <div class="text">{{ m.text }}</div>
+      <!-- Décoratif : le pseudo est écrit à côté. -->
+      <img
+        v-if="m.avatar"
+        class="avatar"
+        alt=""
+        :srcset="avatarSrcset(m.avatar.shape, m.avatar.color)"
+      />
+      <div>
+        <div class="name">{{ m.name }}</div>
+        <div class="text">{{ m.text }}</div>
+      </div>
     </div>
   </div>
 </template>
@@ -31,10 +41,22 @@ watch(
   min-height: 0;
 }
 .msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   background: #1a1f38;
   padding: 10px;
   border-radius: 10px;
   margin-bottom: 8px;
+}
+.avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.msg.big .avatar {
+  width: 56px;
+  height: 56px;
 }
 .name {
   color: #6ea8ff;

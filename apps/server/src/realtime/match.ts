@@ -30,6 +30,19 @@ export class MatchManager {
     return done;
   }
 
+  propose(room: Room, playerId: string, gameId: string | null): Result<null> {
+    if (room.state === 'in-game') return fail('invalid-state', 'Une partie est en cours.');
+    if (gameId === null) {
+      room.proposals.delete(playerId);
+    } else if (!this.games.has(gameId)) {
+      return fail('invalid-state', `Jeu inconnu : ${gameId}.`);
+    } else {
+      room.proposals.set(playerId, gameId);
+    }
+    this.rooms.broadcastState(room);
+    return done;
+  }
+
   launch(room: Room): Result<null> {
     if (room.state === 'in-game') return fail('invalid-state', 'Une partie est en cours.');
     const gameId = room.currentGameId;
@@ -37,6 +50,7 @@ export class MatchManager {
       return fail('invalid-state', 'Choisis d’abord un jeu.');
     }
     this.reset(room, 'in-game');
+    room.proposals.clear();
     room.matchId = randomUUID();
     this.notify(room, { to: 'room' }, 'game:started', { gameId, matchId: room.matchId });
     this.rooms.broadcastState(room);
