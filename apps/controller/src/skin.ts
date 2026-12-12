@@ -13,6 +13,12 @@ export function imageSet(id: string): string {
   return `image-set(${densities.map((density) => `url("${assetUrl(id, density)}") ${density}x`).join(', ')})`;
 }
 
+// WebKit (iOS) ne dessine que les coins d'un border-image en image-set() : une seule image, la plus nette.
+export function borderImage(id: string): string {
+  const densities = ASSETS[id] ?? [1];
+  return `url("${assetUrl(id, Math.max(...densities))}")`;
+}
+
 export const color = colorName;
 
 export function avatarId(shape: number, playerColor: number): string {
@@ -23,15 +29,15 @@ export function avatarId(shape: number, playerColor: number): string {
 export function keyStyle(accent: number): Record<string, string> {
   const name = colorName(accent);
   return {
-    '--key-rest': imageSet(`key/rest-${name}`),
-    '--key-pressed': imageSet(`key/pressed-${name}`),
+    '--key-rest': borderImage(`key/rest-${name}`),
+    '--key-pressed': borderImage(`key/pressed-${name}`),
     '--key-text': keyText(accent) === 'bone' ? 'var(--color-bone)' : 'var(--color-abyss)',
   };
 }
 
 // Cadre découpé de la zone tactile ou de la zone de dessin.
 export function frameStyle(kind: 'touchpad' | 'drawing', accent: number): Record<string, string> {
-  return { '--frame': imageSet(`key/${kind}-${colorName(accent)}`) };
+  return { '--frame': borderImage(`key/${kind}-${colorName(accent)}`) };
 }
 
 export const KEY_SLICE_CSS = `${KEY_SLICE.top}% ${KEY_SLICE.right}% ${KEY_SLICE.bottom}% ${KEY_SLICE.left}% fill`;
