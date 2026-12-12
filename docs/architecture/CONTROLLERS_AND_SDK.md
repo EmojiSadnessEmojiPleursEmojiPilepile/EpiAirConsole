@@ -75,7 +75,7 @@ Orientation :
 - Avec les deux grilles, la manette suit l'orientation du téléphone.
 - Avec une seule grille, le jeu impose cette orientation. La manette la verrouille, ou affiche « Tourne ton téléphone ».
 
-La manette affiche la grille avec CSS Grid. L'ordre de lecture (ligne, puis colonne) donne l'ordre du focus et du lecteur d'écran. Chaque case fait au moins 44 px. Une ligne grandit quand le texte est agrandi.
+La manette affiche la grille avec CSS Grid. L'ordre de lecture (ligne, puis colonne) donne l'ordre du focus et du lecteur d'écran. Chaque case fait au moins 44 px. Les lignes se partagent la hauteur de l'écran : en jeu, la manette ne défile pas, même avec le texte agrandi.
 
 Le SDK manette donne des modèles prêts, avec les deux grilles :
 
