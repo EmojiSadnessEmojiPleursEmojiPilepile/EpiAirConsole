@@ -163,12 +163,16 @@ onBeforeUnmount(() => sender.reset());
 </template>
 
 <style scoped>
+/* La zone remplit sa case : le jeu règle sa taille avec la grille. */
 .touchpad-control {
-  width: clamp(12rem, 45vmin, 20rem);
-  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
 }
 .area {
-  aspect-ratio: 4 / 3;
+  flex: 1;
+  min-height: 6rem;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
