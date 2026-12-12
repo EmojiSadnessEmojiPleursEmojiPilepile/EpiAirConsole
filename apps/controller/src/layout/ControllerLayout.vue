@@ -90,7 +90,8 @@ const placement = computed(() => {
 });
 const gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${placement.value.grid.columns}, minmax(0, 1fr))`,
-  gridTemplateRows: `repeat(${placement.value.grid.rows}, minmax(min-content, 1fr))`,
+  // Les lignes se partagent l'écran sans le dépasser, en gardant la taille d'une cible tactile.
+  gridTemplateRows: `repeat(${placement.value.grid.rows}, minmax(var(--touch-target-min, 44px), 1fr))`,
 }));
 </script>
 
@@ -130,16 +131,19 @@ const gridStyle = computed(() => ({
 </template>
 
 <style scoped>
-/* Grille du jeu. Une ligne garde au moins la hauteur de son contenu (texte agrandi) ; la page défile alors. */
+/* Grille du jeu. Elle tient dans l'écran, même avec le texte agrandi : la page ne défile pas en jeu. */
 .controller-layout {
   display: grid;
   gap: 0.75rem;
   /* Hauteur fixée : les lignes se partagent l'écran au lieu de prendre la hauteur de la plus grande. */
   height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
   padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
   overscroll-behavior: none;
-  touch-action: manipulation;
+  /* Aucun geste du navigateur (défilement, zoom accidentel) entre les contrôles. */
+  touch-action: none;
 }
 /* 44 px au moins : taille minimale d'une cible tactile. */
 .cell {
