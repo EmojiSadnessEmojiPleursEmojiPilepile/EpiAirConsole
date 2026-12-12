@@ -61,6 +61,12 @@ describe('disposition de la manette', () => {
     expect(areaOf(wrapper, 'jump')).toBe('3 / 2 / span 1 / span 1');
   });
 
+  it("partage la hauteur de l'écran entre les lignes, sans la dépasser", () => {
+    const style = setup().get('main').attributes('style');
+    expect(style).toContain('minmax(var(--touch-target-min, 44px), 1fr)');
+    expect(style).not.toContain('min-content');
+  });
+
   it("prend la grille de l'orientation du téléphone", () => {
     const wrapper = setup({}, 'landscape');
     expect(wrapper.get('main').classes()).toContain('orientation-landscape');

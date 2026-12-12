@@ -119,4 +119,38 @@ describe('application manette', () => {
     wrapper = undefined;
     expect(socket.connected).toBe(false);
   });
+
+  it('ne défile pas en jeu, mais défile toujours dans le salon (PF-CTL-09)', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve({ ok: false } as Response));
+    writeSession(sessionStorage, { code: '12345678', sessionToken: 'token-1' });
+    wrapper = mount(App);
+    await flushPromises();
+    const socket = sockets.at(-1)!;
+    const room = (state: 'lobby' | 'in-game') => ({
+      players: [],
+      hostPlayerId: 'p1',
+      state,
+      currentGameId: null,
+      proposals: [],
+      paused: false,
+      devMode: false,
+    });
+    const content = () => wrapper!.get('.app-content:not(main)');
+    socket.receive('room:state', room('lobby'));
+    await flushPromises();
+    expect(content().classes()).not.toContain('playing');
+
+    socket.receive('room:state', room('in-game'));
+    socket.receive('controller:layout', {
+      layout: {
+        id: 'main',
+        portrait: { columns: 1, rows: 1, positions: { jump: { x: 0, y: 0, w: 1, h: 1 } } },
+        components: [{ id: 'jump', kind: 'button', label: { fr: 'Sauter', en: 'Jump' } }],
+      },
+    });
+    await flushPromises();
+    expect(content().classes()).toContain('playing');
+    expect(wrapper.find('.controller-layout').exists()).toBe(true);
+    vi.unstubAllGlobals();
+  });
 });

@@ -75,6 +75,10 @@ const { phase, connected, code, error, notice, players, playerId, hostPlayerId, 
   session;
 const { layout, privateValues, accessibility, isHost, currentGameId, paused, devMode } = session;
 const { chat, proposals } = session;
+// Manette de jeu affichée : la page ne défile pas (PF-CTL-09).
+const playing = computed(
+  () => phase.value === 'joined' && layout.value !== null && roomState.value === 'in-game',
+);
 
 type Menu = 'accessibility' | 'host' | 'account';
 const openMenu = ref<Menu | null>(null);
@@ -262,7 +266,7 @@ onUnmounted(() => {
     </main>
 
     <!-- v-show : un menu ne fait pas perdre la saisie en cours ni l'état de la manette. -->
-    <div v-show="openMenu === null" class="app-content">
+    <div v-show="openMenu === null" class="app-content" :class="{ playing }">
       <main v-if="phase === 'resuming'" class="page">
         <StateIllustration state="reconnecting" />
         <p role="status" class="panel">{{ t.resuming }}</p>
@@ -279,7 +283,7 @@ onUnmounted(() => {
         </button>
       </main>
 
-      <template v-else-if="phase === 'joined' && layout && roomState === 'in-game'">
+      <template v-else-if="playing && layout">
         <div v-if="showRotate && forced" class="rotate-notice panel">
           <StateIllustration state="orientation" />
           <p role="status">{{ t.layout.rotate[forced] }}</p>
@@ -365,5 +369,11 @@ onUnmounted(() => {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: none;
+}
+/* En jeu, la manette tient dans l'écran : un glissement hors d'un contrôle ne fait rien bouger. */
+.app-content.playing {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 </style>
