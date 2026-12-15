@@ -17,6 +17,7 @@ data/
 .env.*
 !.env.example
 *.local
+.git
 
 # Journaux
 logs/
