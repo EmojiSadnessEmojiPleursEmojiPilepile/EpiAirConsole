@@ -1,6 +1,18 @@
-# Base de données PostgreSQL pour le développement local (ADR-0012).
-# Le mode invité fonctionne sans lancer ce service.
+# Application + base PostgreSQL pour le développement local (ADR-0012).
+# Le mode invité fonctionne sans lancer le service postgres.
 services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-capslock}:${POSTGRES_PASSWORD:-capslock-dev}@postgres:5432/${POSTGRES_DB:-capslock}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
