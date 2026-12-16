@@ -65,13 +65,32 @@ Le cœur du produit est la plateforme : les salons, la communication en temps r�
    docker compose up -d --wait postgres
    npm run db:deploy -w @capslock/server
    ```
-2. Lance la console, la manette et le serveur :
+2. Depuis la racine du dépôt, lance la console, la manette et le serveur ensemble :
    ```bash
    npm run dev
    ```
+   Ne lance pas seulement `npm run dev` depuis `apps/console` : le proxy de la console relaie `/controller/` vers le serveur Vite de la manette sur le port 5174.
 3. Ouvre l'adresse de la console. Le terminal affiche cette adresse.
 4. Pour rejoindre le salon sans téléphone, coche « Mode développeur » dans les réglages de la console. Puis clique sur « Ajouter une manette ».
 5. Pour jouer avec un smartphone, scanne le QR code de la console. Le téléphone doit être sur le même réseau.
+
+### Lancement avec Docker Compose
+
+Depuis la racine du dépôt, construis et démarre l'application :
+
+```bash
+docker compose up --build -d
+```
+
+Sur l'ordinateur qui héberge Docker, ouvre `http://localhost:3000`. Pour un appareil sur le même réseau, utilise l'adresse IP locale de cet ordinateur, par exemple `http://192.168.1.20:3000` — pas `localhost` — puis scanne le QR code affiché. Si la connexion échoue, vérifie que le pare-feu de l'ordinateur autorise les connexions entrantes sur le port 3000.
+
+En mode Docker, utilise bien le port `3000`, pas le port `5173` de Vite : l'application Docker sert directement la console et la manette, sans proxy de développement vers le port 5174.
+
+Pour arrêter l'application :
+
+```bash
+docker compose down
+```
 
 ## Tests
 - `npm test` lance les tests unitaires et fonctionnels (Vitest).
